@@ -1,0 +1,26 @@
+[
+ {
+  "id": "paper_math",
+  "file": "paper_math.pdf",
+  "title": "Two-column paper",
+  "description": "Scanned, four display equations"
+ },
+ {
+  "id": "ruled_table",
+  "file": "ruled_table.pdf",
+  "title": "Ruled tables",
+  "description": "Digital PDF with a text layer"
+ },
+ {
+  "id": "rotated_memo",
+  "file": "rotated_memo.jpg",
+  "title": "Sideways memo",
+  "description": "Faded, skewed JPEG scan"
+ },
+ {
+  "id": "bilingual_notice",
+  "file": "bilingual_notice.png",
+  "title": "English and Chinese",
+  "description": "Two columns, lists and a table"
+ }
+]

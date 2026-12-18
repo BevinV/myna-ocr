@@ -1,0 +1,1822 @@
+{
+ "systems": {
+  "myna": "Myna 1.0.0",
+  "indra": "Indra OCR 1.2.0",
+  "ocria": "OCRia-nano 1.5.0"
+ },
+ "forest": {
+  "indra": [
+   {
+    "group": "OmniParseBench 1.10.11",
+    "name": "Headline",
+    "unit": "documents",
+    "myna": 83.0,
+    "opp": 78.2,
+    "diff": 4.8,
+    "ci": [
+     3.5,
+     6.0
+    ],
+    "n": 2343,
+    "verdict": "myna"
+   },
+   {
+    "group": "OmniParseBench 1.10.11",
+    "name": "Text",
+    "unit": "documents",
+    "myna": 73.8,
+    "opp": 66.4,
+    "diff": 7.4,
+    "ci": [
+     6.1,
+     8.7
+    ],
+    "n": 1791,
+    "verdict": "myna"
+   },
+   {
+    "group": "OmniParseBench 1.10.11",
+    "name": "Tables",
+    "unit": "documents",
+    "myna": 83.4,
+    "opp": 75.6,
+    "diff": 7.8,
+    "ci": [
+     4.6,
+     10.7
+    ],
+    "n": 591,
+    "verdict": "myna"
+   },
+   {
+    "group": "OmniParseBench 1.10.11",
+    "name": "Layout",
+    "unit": "documents",
+    "myna": 91.8,
+    "opp": 92.6,
+    "diff": -0.9,
+    "ci": [
+     -2.3,
+     0.5
+    ],
+    "n": 632,
+    "verdict": "tie"
+   },
+   {
+    "group": "OmniParseBench 1.10.11 · tags",
+    "name": "Math",
+    "unit": "documents",
+    "myna": 83.0,
+    "opp": 64.3,
+    "diff": 18.7,
+    "ci": [
+     16.4,
+     21.2
+    ],
+    "n": 532,
+    "verdict": "myna"
+   },
+   {
+    "group": "OmniParseBench 1.10.11 · tags",
+    "name": "Rotated pages",
+    "unit": "documents",
+    "myna": 80.8,
+    "opp": 62.9,
+    "diff": 18.0,
+    "ci": [
+     9.9,
+     26.5
+    ],
+    "n": 153,
+    "verdict": "myna"
+   },
+   {
+    "group": "OmniParseBench 1.10.11 · tags",
+    "name": "Multi-column",
+    "unit": "documents",
+    "myna": 78.2,
+    "opp": 71.9,
+    "diff": 6.3,
+    "ci": [
+     3.7,
+     8.8
+    ],
+    "n": 635,
+    "verdict": "myna"
+   },
+   {
+    "group": "OmniParseBench 1.10.11 · tags",
+    "name": "Table pages",
+    "unit": "documents",
+    "myna": 84.2,
+    "opp": 78.0,
+    "diff": 6.2,
+    "ci": [
+     3.9,
+     8.8
+    ],
+    "n": 875,
+    "verdict": "myna"
+   },
+   {
+    "group": "OmniParseBench 1.10.11 · tags",
+    "name": "Handwriting",
+    "unit": "documents",
+    "myna": 32.0,
+    "opp": 33.7,
+    "diff": -1.7,
+    "ci": [
+     -3.6,
+     0.2
+    ],
+    "n": 172,
+    "verdict": "tie"
+   },
+   {
+    "group": "OmniParseBench 1.10.11 · tags",
+    "name": "Chinese (cmn)",
+    "unit": "documents",
+    "myna": 61.9,
+    "opp": 75.5,
+    "diff": -13.6,
+    "ci": [
+     -22.6,
+     -4.6
+    ],
+    "n": 50,
+    "verdict": "opp"
+   },
+   {
+    "group": "OmniParseBench 1.10.11 · tags",
+    "name": "Greek",
+    "unit": "documents",
+    "myna": 75.4,
+    "opp": 76.9,
+    "diff": -1.5,
+    "ci": [
+     -9.6,
+     5.9
+    ],
+    "n": 91,
+    "verdict": "tie"
+   },
+   {
+    "group": "OmniParseBench 1.10.11 · tags",
+    "name": "Headers / footers",
+    "unit": "documents",
+    "myna": 59.0,
+    "opp": 59.5,
+    "diff": -0.4,
+    "ci": [
+     -7.1,
+     6.2
+    ],
+    "n": 146,
+    "verdict": "tie"
+   },
+   {
+    "group": "OmniParseBench 1.10.11 · tags",
+    "name": "Forms",
+    "unit": "documents",
+    "myna": 64.2,
+    "opp": 62.5,
+    "diff": 1.7,
+    "ci": [
+     -1.8,
+     5.1
+    ],
+    "n": 316,
+    "verdict": "tie"
+   },
+   {
+    "group": "olmOCR-bench",
+    "name": "Mean of 7 splits",
+    "myna": 67.13,
+    "opp": 62.83,
+    "diff": 4.3,
+    "ci": [
+     2.69,
+     5.95
+    ],
+    "verdict": "myna"
+   },
+   {
+    "group": "olmOCR-bench",
+    "name": "arXiv math",
+    "myna": 72.33,
+    "opp": 62.35,
+    "diff": 9.98,
+    "ci": [
+     7.41,
+     12.58
+    ],
+    "verdict": "myna"
+   },
+   {
+    "group": "olmOCR-bench",
+    "name": "Old-scans math",
+    "myna": 39.52,
+    "opp": 29.48,
+    "diff": 10.04,
+    "ci": [
+     3.16,
+     16.97
+    ],
+    "verdict": "myna"
+   },
+   {
+    "group": "olmOCR-bench",
+    "name": "Tables",
+    "myna": 76.13,
+    "opp": 76.81,
+    "diff": -0.68,
+    "ci": [
+     -4.62,
+     3.33
+    ],
+    "verdict": "tie"
+   },
+   {
+    "group": "olmOCR-bench",
+    "name": "Old scans",
+    "myna": 29.66,
+    "opp": 28.33,
+    "diff": 1.33,
+    "ci": [
+     -2.04,
+     4.8
+    ],
+    "verdict": "tie"
+   },
+   {
+    "group": "olmOCR-bench",
+    "name": "Headers / footers",
+    "myna": 89.74,
+    "opp": 89.47,
+    "diff": 0.26,
+    "ci": [
+     -2.66,
+     3.0
+    ],
+    "verdict": "tie"
+   },
+   {
+    "group": "olmOCR-bench",
+    "name": "Multi-column",
+    "myna": 78.39,
+    "opp": 76.24,
+    "diff": 2.15,
+    "ci": [
+     -0.22,
+     4.6
+    ],
+    "verdict": "tie"
+   },
+   {
+    "group": "olmOCR-bench",
+    "name": "Long tiny text",
+    "myna": 84.16,
+    "opp": 77.15,
+    "diff": 7.01,
+    "ci": [
+     0.89,
+     12.69
+    ],
+    "verdict": "myna"
+   },
+   {
+    "group": "ParseBench-2",
+    "name": "Overall (mean of 6)",
+    "myna": 63.7,
+    "opp": 59.1,
+    "diff": 4.6,
+    "ci": [
+     4.0,
+     5.2
+    ],
+    "verdict": "myna"
+   },
+   {
+    "group": "ParseBench-2",
+    "name": "Text",
+    "myna": 69.2,
+    "opp": 71.3,
+    "diff": -2.0,
+    "ci": [
+     -3.8,
+     -0.2
+    ],
+    "verdict": "opp"
+   },
+   {
+    "group": "ParseBench-2",
+    "name": "Formatting",
+    "myna": 86.6,
+    "opp": 77.1,
+    "diff": 9.5,
+    "ci": [
+     8.2,
+     10.7
+    ],
+    "verdict": "myna"
+   },
+   {
+    "group": "ParseBench-2",
+    "name": "Tables",
+    "myna": 68.7,
+    "opp": 63.1,
+    "diff": 5.6,
+    "ci": [
+     3.8,
+     7.3
+    ],
+    "verdict": "myna"
+   },
+   {
+    "group": "ParseBench-2",
+    "name": "Charts",
+    "myna": 4.7,
+    "opp": 3.1,
+    "diff": 1.5,
+    "ci": [
+     0.7,
+     2.4
+    ],
+    "verdict": "myna"
+   },
+   {
+    "group": "ParseBench-2",
+    "name": "Layout",
+    "myna": 75.0,
+    "opp": 66.0,
+    "diff": 9.0,
+    "ci": [
+     7.1,
+     10.9
+    ],
+    "verdict": "myna"
+   },
+   {
+    "group": "ParseBench-2",
+    "name": "Forms",
+    "myna": 77.8,
+    "opp": 73.7,
+    "diff": 4.1,
+    "ci": [
+     3.0,
+     5.1
+    ],
+    "verdict": "myna"
+   }
+  ],
+  "ocria": [
+   {
+    "group": "OmniParseBench 1.10.11",
+    "name": "Headline",
+    "unit": "documents",
+    "myna": 83.0,
+    "opp": 78.3,
+    "diff": 4.7,
+    "ci": [
+     3.4,
+     6.1
+    ],
+    "n": 2343,
+    "verdict": "myna"
+   },
+   {
+    "group": "OmniParseBench 1.10.11",
+    "name": "Text",
+    "unit": "documents",
+    "myna": 73.8,
+    "opp": 65.2,
+    "diff": 8.6,
+    "ci": [
+     6.5,
+     10.7
+    ],
+    "n": 1791,
+    "verdict": "myna"
+   },
+   {
+    "group": "OmniParseBench 1.10.11",
+    "name": "Tables",
+    "unit": "documents",
+    "myna": 83.4,
+    "opp": 76.7,
+    "diff": 6.7,
+    "ci": [
+     3.6,
+     9.8
+    ],
+    "n": 591,
+    "verdict": "myna"
+   },
+   {
+    "group": "OmniParseBench 1.10.11",
+    "name": "Layout",
+    "unit": "documents",
+    "myna": 91.8,
+    "opp": 92.9,
+    "diff": -1.1,
+    "ci": [
+     -2.4,
+     0.2
+    ],
+    "n": 632,
+    "verdict": "tie"
+   },
+   {
+    "group": "OmniParseBench 1.10.11 · tags",
+    "name": "Math",
+    "unit": "documents",
+    "myna": 83.0,
+    "opp": 63.6,
+    "diff": 19.4,
+    "ci": [
+     15.8,
+     23.1
+    ],
+    "n": 532,
+    "verdict": "myna"
+   },
+   {
+    "group": "OmniParseBench 1.10.11 · tags",
+    "name": "Rotated pages",
+    "unit": "documents",
+    "myna": 80.8,
+    "opp": 62.9,
+    "diff": 18.0,
+    "ci": [
+     9.5,
+     26.5
+    ],
+    "n": 153,
+    "verdict": "myna"
+   },
+   {
+    "group": "OmniParseBench 1.10.11 · tags",
+    "name": "Multi-column",
+    "unit": "documents",
+    "myna": 78.2,
+    "opp": 72.5,
+    "diff": 5.7,
+    "ci": [
+     3.2,
+     8.1
+    ],
+    "n": 635,
+    "verdict": "myna"
+   },
+   {
+    "group": "OmniParseBench 1.10.11 · tags",
+    "name": "Table pages",
+    "unit": "documents",
+    "myna": 84.2,
+    "opp": 79.1,
+    "diff": 5.1,
+    "ci": [
+     2.6,
+     7.6
+    ],
+    "n": 875,
+    "verdict": "myna"
+   },
+   {
+    "group": "OmniParseBench 1.10.11 · tags",
+    "name": "Handwriting",
+    "unit": "documents",
+    "myna": 32.0,
+    "opp": 28.8,
+    "diff": 3.1,
+    "ci": [
+     0.8,
+     6.0
+    ],
+    "n": 172,
+    "verdict": "myna"
+   },
+   {
+    "group": "OmniParseBench 1.10.11 · tags",
+    "name": "Chinese (cmn)",
+    "unit": "documents",
+    "myna": 61.9,
+    "opp": 70.1,
+    "diff": -8.2,
+    "ci": [
+     -16.8,
+     0.8
+    ],
+    "n": 50,
+    "verdict": "tie"
+   },
+   {
+    "group": "OmniParseBench 1.10.11 · tags",
+    "name": "Greek",
+    "unit": "documents",
+    "myna": 75.4,
+    "opp": 81.5,
+    "diff": -6.2,
+    "ci": [
+     -15.5,
+     2.2
+    ],
+    "n": 91,
+    "verdict": "tie"
+   },
+   {
+    "group": "OmniParseBench 1.10.11 · tags",
+    "name": "Headers / footers",
+    "unit": "documents",
+    "myna": 59.0,
+    "opp": 61.2,
+    "diff": -2.2,
+    "ci": [
+     -11.5,
+     7.0
+    ],
+    "n": 146,
+    "verdict": "tie"
+   },
+   {
+    "group": "OmniParseBench 1.10.11 · tags",
+    "name": "Forms",
+    "unit": "documents",
+    "myna": 64.2,
+    "opp": 66.1,
+    "diff": -1.9,
+    "ci": [
+     -5.7,
+     2.1
+    ],
+    "n": 316,
+    "verdict": "tie"
+   },
+   {
+    "group": "olmOCR-bench",
+    "name": "Mean of 7 splits",
+    "myna": 67.13,
+    "opp": 58.85,
+    "diff": 8.28,
+    "ci": [
+     6.43,
+     10.25
+    ],
+    "verdict": "myna"
+   },
+   {
+    "group": "olmOCR-bench",
+    "name": "arXiv math",
+    "myna": 72.33,
+    "opp": 61.09,
+    "diff": 11.24,
+    "ci": [
+     8.46,
+     14.06
+    ],
+    "verdict": "myna"
+   },
+   {
+    "group": "olmOCR-bench",
+    "name": "Old-scans math",
+    "myna": 39.52,
+    "opp": 0.0,
+    "diff": 39.52,
+    "ci": [
+     30.4,
+     49.89
+    ],
+    "verdict": "myna"
+   },
+   {
+    "group": "olmOCR-bench",
+    "name": "Tables",
+    "myna": 76.13,
+    "opp": 75.83,
+    "diff": 0.29,
+    "ci": [
+     -4.55,
+     5.31
+    ],
+    "verdict": "tie"
+   },
+   {
+    "group": "olmOCR-bench",
+    "name": "Old scans",
+    "myna": 29.66,
+    "opp": 28.14,
+    "diff": 1.52,
+    "ci": [
+     -1.3,
+     4.46
+    ],
+    "verdict": "tie"
+   },
+   {
+    "group": "olmOCR-bench",
+    "name": "Headers / footers",
+    "myna": 89.74,
+    "opp": 88.42,
+    "diff": 1.32,
+    "ci": [
+     -1.48,
+     4.18
+    ],
+    "verdict": "tie"
+   },
+   {
+    "group": "olmOCR-bench",
+    "name": "Multi-column",
+    "myna": 78.39,
+    "opp": 76.81,
+    "diff": 1.58,
+    "ci": [
+     -1.03,
+     4.3
+    ],
+    "verdict": "tie"
+   },
+   {
+    "group": "olmOCR-bench",
+    "name": "Long tiny text",
+    "myna": 84.16,
+    "opp": 81.67,
+    "diff": 2.49,
+    "ci": [
+     -2.97,
+     7.69
+    ],
+    "verdict": "tie"
+   },
+   {
+    "group": "ParseBench-2",
+    "name": "Overall (mean of 6)",
+    "myna": 63.7,
+    "opp": 63.1,
+    "diff": 0.5,
+    "ci": [
+     -0.1,
+     1.1
+    ],
+    "verdict": "tie"
+   },
+   {
+    "group": "ParseBench-2",
+    "name": "Text",
+    "myna": 69.2,
+    "opp": 74.7,
+    "diff": -5.5,
+    "ci": [
+     -7.2,
+     -3.8
+    ],
+    "verdict": "opp"
+   },
+   {
+    "group": "ParseBench-2",
+    "name": "Formatting",
+    "myna": 86.6,
+    "opp": 84.6,
+    "diff": 2.0,
+    "ci": [
+     0.8,
+     3.1
+    ],
+    "verdict": "myna"
+   },
+   {
+    "group": "ParseBench-2",
+    "name": "Tables",
+    "myna": 68.7,
+    "opp": 67.7,
+    "diff": 0.9,
+    "ci": [
+     -0.8,
+     2.8
+    ],
+    "verdict": "tie"
+   },
+   {
+    "group": "ParseBench-2",
+    "name": "Charts",
+    "myna": 4.7,
+    "opp": 3.5,
+    "diff": 1.2,
+    "ci": [
+     0.4,
+     1.9
+    ],
+    "verdict": "myna"
+   },
+   {
+    "group": "ParseBench-2",
+    "name": "Layout",
+    "myna": 75.0,
+    "opp": 74.2,
+    "diff": 0.8,
+    "ci": [
+     -1.0,
+     2.7
+    ],
+    "verdict": "tie"
+   },
+   {
+    "group": "ParseBench-2",
+    "name": "Forms",
+    "myna": 77.8,
+    "opp": 74.0,
+    "diff": 3.9,
+    "ci": [
+     2.7,
+     5.0
+    ],
+    "verdict": "myna"
+   }
+  ]
+ },
+ "pb2": [
+  {
+   "key": "overall",
+   "name": "Overall (mean of 6)",
+   "vals": {
+    "myna": 63.7,
+    "indra": 59.1,
+    "ocria": 63.1
+   },
+   "paired": {
+    "indra": {
+     "diff": 4.6,
+     "ci": [
+      4.0,
+      5.2
+     ],
+     "verdict": "myna"
+    },
+    "ocria": {
+     "diff": 0.5,
+     "ci": [
+      -0.1,
+      1.1
+     ],
+     "verdict": "tie"
+    }
+   },
+   "indra_vs_ocria": {
+    "diff": -4.1,
+    "ci": [
+     -4.7,
+     -3.4
+    ],
+    "verdict": "opp"
+   }
+  },
+  {
+   "key": "text",
+   "name": "Text",
+   "vals": {
+    "myna": 69.2,
+    "indra": 71.3,
+    "ocria": 74.7
+   },
+   "paired": {
+    "indra": {
+     "diff": -2.0,
+     "ci": [
+      -3.8,
+      -0.2
+     ],
+     "verdict": "opp"
+    },
+    "ocria": {
+     "diff": -5.5,
+     "ci": [
+      -7.2,
+      -3.8
+     ],
+     "verdict": "opp"
+    }
+   },
+   "indra_vs_ocria": {
+    "diff": -3.4,
+    "ci": [
+     -5.3,
+     -1.6
+    ],
+    "verdict": "opp"
+   }
+  },
+  {
+   "key": "formatting",
+   "name": "Formatting",
+   "vals": {
+    "myna": 86.6,
+    "indra": 77.1,
+    "ocria": 84.6
+   },
+   "paired": {
+    "indra": {
+     "diff": 9.5,
+     "ci": [
+      8.2,
+      10.7
+     ],
+     "verdict": "myna"
+    },
+    "ocria": {
+     "diff": 2.0,
+     "ci": [
+      0.8,
+      3.1
+     ],
+     "verdict": "myna"
+    }
+   },
+   "indra_vs_ocria": {
+    "diff": -7.6,
+    "ci": [
+     -8.9,
+     -6.2
+    ],
+    "verdict": "opp"
+   }
+  },
+  {
+   "key": "tables",
+   "name": "Tables",
+   "vals": {
+    "myna": 68.7,
+    "indra": 63.1,
+    "ocria": 67.7
+   },
+   "paired": {
+    "indra": {
+     "diff": 5.6,
+     "ci": [
+      3.8,
+      7.3
+     ],
+     "verdict": "myna"
+    },
+    "ocria": {
+     "diff": 0.9,
+     "ci": [
+      -0.8,
+      2.8
+     ],
+     "verdict": "tie"
+    }
+   },
+   "indra_vs_ocria": {
+    "diff": -4.6,
+    "ci": [
+     -6.3,
+     -2.8
+    ],
+    "verdict": "opp"
+   }
+  },
+  {
+   "key": "charts",
+   "name": "Charts",
+   "vals": {
+    "myna": 4.7,
+    "indra": 3.1,
+    "ocria": 3.5
+   },
+   "paired": {
+    "indra": {
+     "diff": 1.5,
+     "ci": [
+      0.7,
+      2.4
+     ],
+     "verdict": "myna"
+    },
+    "ocria": {
+     "diff": 1.2,
+     "ci": [
+      0.4,
+      1.9
+     ],
+     "verdict": "myna"
+    }
+   },
+   "indra_vs_ocria": {
+    "diff": -0.4,
+    "ci": [
+     -1.1,
+     0.4
+    ],
+    "verdict": "tie"
+   }
+  },
+  {
+   "key": "layout",
+   "name": "Layout",
+   "vals": {
+    "myna": 75.0,
+    "indra": 66.0,
+    "ocria": 74.2
+   },
+   "paired": {
+    "indra": {
+     "diff": 9.0,
+     "ci": [
+      7.1,
+      10.9
+     ],
+     "verdict": "myna"
+    },
+    "ocria": {
+     "diff": 0.8,
+     "ci": [
+      -1.0,
+      2.7
+     ],
+     "verdict": "tie"
+    }
+   },
+   "indra_vs_ocria": {
+    "diff": -8.2,
+    "ci": [
+     -10.2,
+     -6.1
+    ],
+    "verdict": "opp"
+   }
+  },
+  {
+   "key": "forms",
+   "name": "Forms",
+   "vals": {
+    "myna": 77.8,
+    "indra": 73.7,
+    "ocria": 74.0
+   },
+   "paired": {
+    "indra": {
+     "diff": 4.1,
+     "ci": [
+      3.0,
+      5.1
+     ],
+     "verdict": "myna"
+    },
+    "ocria": {
+     "diff": 3.9,
+     "ci": [
+      2.7,
+      5.0
+     ],
+     "verdict": "myna"
+    }
+   },
+   "indra_vs_ocria": {
+    "diff": -0.2,
+    "ci": [
+     -1.1,
+     0.7
+    ],
+    "verdict": "tie"
+   }
+  }
+ ],
+ "odb": [
+  {
+   "metric": "text",
+   "name": "Text, all",
+   "higher_better": false,
+   "page_means": {
+    "myna": 0.1608,
+    "indra": 0.1612,
+    "ocria": 0.2013
+   },
+   "paired": {
+    "indra": {
+     "diff": -0.0004,
+     "ci": [
+      -0.0101,
+      0.0094
+     ],
+     "verdict": "tie",
+     "n": 1290
+    },
+    "ocria": {
+     "diff": -0.0405,
+     "ci": [
+      -0.0517,
+      -0.0295
+     ],
+     "verdict": "myna",
+     "n": 1291
+    }
+   },
+   "indra_vs_ocria": {
+    "diff": -0.0401,
+    "ci": [
+     -0.0515,
+     -0.0289
+    ],
+    "verdict": "myna"
+   }
+  },
+  {
+   "metric": "text_en",
+   "name": "Text, English",
+   "higher_better": false,
+   "page_means": {
+    "myna": 0.0772,
+    "indra": 0.0951,
+    "ocria": 0.1419
+   },
+   "paired": {
+    "indra": {
+     "diff": -0.0179,
+     "ci": [
+      -0.0307,
+      -0.0049
+     ],
+     "verdict": "myna",
+     "n": 609
+    },
+    "ocria": {
+     "diff": -0.0646,
+     "ci": [
+      -0.0777,
+      -0.0514
+     ],
+     "verdict": "myna",
+     "n": 610
+    }
+   },
+   "indra_vs_ocria": {
+    "diff": -0.0468,
+    "ci": [
+     -0.0614,
+     -0.0321
+    ],
+    "verdict": "myna"
+   }
+  },
+  {
+   "metric": "text_zh",
+   "name": "Text, Chinese",
+   "higher_better": false,
+   "page_means": {
+    "myna": 0.206,
+    "indra": 0.1928,
+    "ocria": 0.2361
+   },
+   "paired": {
+    "indra": {
+     "diff": 0.0132,
+     "ci": [
+      -0.0016,
+      0.0281
+     ],
+     "verdict": "tie",
+     "n": 587
+    },
+    "ocria": {
+     "diff": -0.0301,
+     "ci": [
+      -0.0478,
+      -0.0119
+     ],
+     "verdict": "myna",
+     "n": 587
+    }
+   },
+   "indra_vs_ocria": {
+    "diff": -0.0433,
+    "ci": [
+     -0.0606,
+     -0.0257
+    ],
+    "verdict": "myna"
+   }
+  },
+  {
+   "metric": "text_mixed",
+   "name": "Text, mixed",
+   "higher_better": false,
+   "page_means": {
+    "myna": 0.4196,
+    "indra": 0.3914,
+    "ocria": 0.3695
+   },
+   "paired": {
+    "indra": {
+     "diff": 0.0282,
+     "ci": [
+      -0.0184,
+      0.0738
+     ],
+     "verdict": "tie",
+     "n": 94
+    },
+    "ocria": {
+     "diff": 0.0501,
+     "ci": [
+      0.0068,
+      0.0961
+     ],
+     "verdict": "opp",
+     "n": 94
+    }
+   },
+   "indra_vs_ocria": {
+    "diff": 0.0219,
+    "ci": [
+     -0.0245,
+     0.0716
+    ],
+    "verdict": "tie"
+   }
+  },
+  {
+   "metric": "formula",
+   "name": "Formulas",
+   "higher_better": false,
+   "page_means": {
+    "myna": 0.2828,
+    "indra": 0.5003,
+    "ocria": 0.9937
+   },
+   "paired": {
+    "indra": {
+     "diff": -0.2175,
+     "ci": [
+      -0.3,
+      -0.1405
+     ],
+     "verdict": "myna",
+     "n": 192
+    },
+    "ocria": {
+     "diff": -0.7109,
+     "ci": [
+      -0.7581,
+      -0.6517
+     ],
+     "verdict": "myna",
+     "n": 184
+    }
+   },
+   "indra_vs_ocria": {
+    "diff": -0.4934,
+    "ci": [
+     -0.5952,
+     -0.3921
+    ],
+    "verdict": "myna"
+   }
+  },
+  {
+   "metric": "TEDS",
+   "name": "Tables, TEDS",
+   "higher_better": true,
+   "page_means": {
+    "myna": 0.517,
+    "indra": 0.5309,
+    "ocria": 0.2538
+   },
+   "paired": {
+    "indra": {
+     "diff": -0.0139,
+     "ci": [
+      -0.0536,
+      0.0245
+     ],
+     "verdict": "tie",
+     "n": 351
+    },
+    "ocria": {
+     "diff": 0.2632,
+     "ci": [
+      0.2192,
+      0.3091
+     ],
+     "verdict": "myna",
+     "n": 351
+    }
+   },
+   "indra_vs_ocria": {
+    "diff": 0.2771,
+    "ci": [
+     0.2299,
+     0.3257
+    ],
+    "verdict": "myna"
+   }
+  },
+  {
+   "metric": "TEDS_s",
+   "name": "Table structure, TEDS-S",
+   "higher_better": true,
+   "page_means": {
+    "myna": 0.6467,
+    "indra": 0.6294,
+    "ocria": 0.2854
+   },
+   "paired": {
+    "indra": {
+     "diff": 0.0173,
+     "ci": [
+      -0.0374,
+      0.0726
+     ],
+     "verdict": "tie",
+     "n": 351
+    },
+    "ocria": {
+     "diff": 0.3612,
+     "ci": [
+      0.3013,
+      0.4166
+     ],
+     "verdict": "myna",
+     "n": 351
+    }
+   },
+   "indra_vs_ocria": {
+    "diff": 0.3439,
+    "ci": [
+     0.2983,
+     0.3919
+    ],
+    "verdict": "myna"
+   }
+  },
+  {
+   "metric": "order",
+   "name": "Reading order",
+   "higher_better": false,
+   "page_means": {
+    "myna": 0.1122,
+    "indra": 0.1544,
+    "ocria": 0.1439
+   },
+   "paired": {
+    "indra": {
+     "diff": -0.0422,
+     "ci": [
+      -0.0543,
+      -0.0303
+     ],
+     "verdict": "myna",
+     "n": 1290
+    },
+    "ocria": {
+     "diff": -0.0317,
+     "ci": [
+      -0.0433,
+      -0.0202
+     ],
+     "verdict": "myna",
+     "n": 1290
+    }
+   },
+   "indra_vs_ocria": {
+    "diff": 0.0105,
+    "ci": [
+     -0.0016,
+     0.0226
+    ],
+    "verdict": "tie"
+   }
+  }
+ ],
+ "odb_official": {
+  "text_ed": {
+   "myna": 0.1608,
+   "indra": 0.1612,
+   "ocria": 0.2013
+  },
+  "text_ed_en": {
+   "myna": 0.0772,
+   "indra": 0.0951,
+   "ocria": 0.1419
+  },
+  "text_ed_zh": {
+   "myna": 0.206,
+   "indra": 0.1928,
+   "ocria": 0.2361
+  },
+  "text_ed_mixed": {
+   "myna": 0.4196,
+   "indra": 0.3914,
+   "ocria": 0.3695
+  },
+  "formula_ed": {
+   "myna": 0.3222,
+   "indra": 0.4738,
+   "ocria": 0.9235
+  },
+  "table_teds": {
+   "myna": 54.8205,
+   "indra": 57.7918,
+   "ocria": 29.6928
+  },
+  "table_teds_s": {
+   "myna": 67.684,
+   "indra": 67.4725,
+   "ocria": 32.6263
+  },
+  "table_ed": {
+   "myna": 0.3543,
+   "indra": 0.3218,
+   "ocria": 0.6732
+  },
+  "order_ed": {
+   "myna": 0.1122,
+   "indra": 0.1544,
+   "ocria": 0.1439
+  }
+ },
+ "summary": [
+  {
+   "name": "OmniParseBench 1.10.11",
+   "vals": {
+    "myna": 83.0,
+    "indra": 78.2,
+    "ocria": 78.3
+   },
+   "dec": 1,
+   "higher_better": true,
+   "kind": "score",
+   "paired": {
+    "indra": {
+     "diff": 4.8,
+     "ci": [
+      3.5,
+      6.0
+     ],
+     "verdict": "myna"
+    },
+    "ocria": {
+     "diff": 4.7,
+     "ci": [
+      3.4,
+      6.1
+     ],
+     "verdict": "myna"
+    }
+   },
+   "indra_vs_ocria": {
+    "diff": -0.1,
+    "ci": null,
+    "verdict": "tie"
+   }
+  },
+  {
+   "name": "olmOCR-bench (mean of 7 splits)",
+   "vals": {
+    "myna": 67.13,
+    "indra": 62.83,
+    "ocria": 58.85
+   },
+   "dec": 1,
+   "higher_better": true,
+   "kind": "score",
+   "paired": {
+    "indra": {
+     "diff": 4.3,
+     "ci": [
+      2.69,
+      5.95
+     ],
+     "verdict": "myna"
+    },
+    "ocria": {
+     "diff": 8.28,
+     "ci": [
+      6.43,
+      10.25
+     ],
+     "verdict": "myna"
+    }
+   },
+   "indra_vs_ocria": {
+    "diff": 3.98,
+    "ci": [
+     2.23,
+     5.91
+    ],
+    "verdict": "myna"
+   }
+  },
+  {
+   "name": "OmniDocBench text, edit distance",
+   "vals": {
+    "myna": 0.1608,
+    "indra": 0.1612,
+    "ocria": 0.2013
+   },
+   "dec": 3,
+   "higher_better": false,
+   "kind": "score",
+   "paired": {
+    "indra": {
+     "diff": -0.0004,
+     "ci": [
+      -0.0101,
+      0.0094
+     ],
+     "verdict": "tie",
+     "n": 1290
+    },
+    "ocria": {
+     "diff": -0.0405,
+     "ci": [
+      -0.0517,
+      -0.0295
+     ],
+     "verdict": "myna",
+     "n": 1291
+    }
+   },
+   "indra_vs_ocria": {
+    "diff": -0.0401,
+    "ci": [
+     -0.0515,
+     -0.0289
+    ],
+    "verdict": "myna"
+   }
+  },
+  {
+   "name": "OmniDocBench formulas, edit distance",
+   "vals": {
+    "myna": 0.2828,
+    "indra": 0.5003,
+    "ocria": 0.9937
+   },
+   "dec": 3,
+   "higher_better": false,
+   "kind": "score",
+   "paired": {
+    "indra": {
+     "diff": -0.2175,
+     "ci": [
+      -0.3,
+      -0.1405
+     ],
+     "verdict": "myna",
+     "n": 192
+    },
+    "ocria": {
+     "diff": -0.7109,
+     "ci": [
+      -0.7581,
+      -0.6517
+     ],
+     "verdict": "myna",
+     "n": 184
+    }
+   },
+   "indra_vs_ocria": {
+    "diff": -0.4934,
+    "ci": [
+     -0.5952,
+     -0.3921
+    ],
+    "verdict": "myna"
+   }
+  },
+  {
+   "name": "OmniDocBench tables, TEDS",
+   "vals": {
+    "myna": 0.517,
+    "indra": 0.5309,
+    "ocria": 0.2538
+   },
+   "dec": 3,
+   "higher_better": true,
+   "kind": "score",
+   "paired": {
+    "indra": {
+     "diff": -0.0139,
+     "ci": [
+      -0.0536,
+      0.0245
+     ],
+     "verdict": "tie",
+     "n": 351
+    },
+    "ocria": {
+     "diff": 0.2632,
+     "ci": [
+      0.2192,
+      0.3091
+     ],
+     "verdict": "myna",
+     "n": 351
+    }
+   },
+   "indra_vs_ocria": {
+    "diff": 0.2771,
+    "ci": [
+     0.2299,
+     0.3257
+    ],
+    "verdict": "myna"
+   }
+  },
+  {
+   "name": "OmniDocBench reading order, edit distance",
+   "vals": {
+    "myna": 0.1122,
+    "indra": 0.1544,
+    "ocria": 0.1439
+   },
+   "dec": 3,
+   "higher_better": false,
+   "kind": "score",
+   "paired": {
+    "indra": {
+     "diff": -0.0422,
+     "ci": [
+      -0.0543,
+      -0.0303
+     ],
+     "verdict": "myna",
+     "n": 1290
+    },
+    "ocria": {
+     "diff": -0.0317,
+     "ci": [
+      -0.0433,
+      -0.0202
+     ],
+     "verdict": "myna",
+     "n": 1290
+    }
+   },
+   "indra_vs_ocria": {
+    "diff": 0.0105,
+    "ci": [
+     -0.0016,
+     0.0226
+    ],
+    "verdict": "tie"
+   }
+  },
+  {
+   "name": "ParseBench-2 (held out)",
+   "vals": {
+    "myna": 63.7,
+    "indra": 59.1,
+    "ocria": 63.1
+   },
+   "dec": 1,
+   "higher_better": true,
+   "kind": "score",
+   "paired": {
+    "indra": {
+     "diff": 4.6,
+     "ci": [
+      4.0,
+      5.2
+     ],
+     "verdict": "myna"
+    },
+    "ocria": {
+     "diff": 0.5,
+     "ci": [
+      -0.1,
+      1.1
+     ],
+     "verdict": "tie"
+    }
+   },
+   "indra_vs_ocria": {
+    "diff": -4.1,
+    "ci": [
+     -4.7,
+     -3.4
+    ],
+    "verdict": "opp"
+   }
+  }
+ ],
+ "speed": [
+  {
+   "workers": 1,
+   "indra_on": 1.04,
+   "indra_off": 1.57,
+   "myna": 1.61,
+   "myna_session2": 1.61,
+   "ocria": 0.676
+  },
+  {
+   "workers": 4,
+   "indra_on": 2.45,
+   "indra_off": 3.8,
+   "myna": 5.26,
+   "myna_session2": 5.26,
+   "ocria": 2.181
+  },
+  {
+   "workers": 8,
+   "indra_on": 2.38,
+   "indra_off": 3.66,
+   "myna": 6.76,
+   "myna_session2": 6.76,
+   "ocria": 2.708
+  }
+ ],
+ "size": {
+  "myna": 11014887,
+  "indra": 16907107,
+  "ocria": 31615717
+ },
+ "size_math": {
+  "myna": 1189873,
+  "indra": 6352348,
+  "myna_files": [
+   "formdet.onnx",
+   "mathenc.onnx",
+   "mathdec.onnx"
+  ],
+  "indra_files": [
+   "math_dec_init.onnx",
+   "math_dec_step_kv.onnx",
+   "math_enc.onnx",
+   "math_span.onnx",
+   "math_span_img.onnx",
+   "mathcls.onnx"
+  ],
+  "ocria": 0
+ },
+ "by_source": [
+  {
+   "kind": "text",
+   "name": "Born-digital: text layer",
+   "vals": {
+    "myna": 87.2,
+    "indra": 77.1,
+    "ocria": 78.9
+   },
+   "paired": {
+    "indra": {
+     "diff": 10.1,
+     "ci": [
+      8.3,
+      11.8
+     ],
+     "verdict": "myna"
+    },
+    "ocria": {
+     "diff": 8.2,
+     "ci": [
+      6.4,
+      10.1
+     ],
+     "verdict": "myna"
+    }
+   },
+   "docs": 1339
+  },
+  {
+   "kind": "hybrid",
+   "name": "Mixed: text layer and OCR",
+   "vals": {
+    "myna": 85.0,
+    "indra": 81.6,
+    "ocria": 83.4
+   },
+   "paired": {
+    "indra": {
+     "diff": 3.4,
+     "ci": [
+      -1.2,
+      8.4
+     ],
+     "verdict": "tie"
+    },
+    "ocria": {
+     "diff": 1.6,
+     "ci": [
+      -2.1,
+      5.2
+     ],
+     "verdict": "tie"
+    }
+   },
+   "docs": 231
+  },
+  {
+   "kind": "ocr",
+   "name": "Image or scanned: OCR",
+   "vals": {
+    "myna": 64.6,
+    "indra": 64.6,
+    "ocria": 60.2
+   },
+   "paired": {
+    "indra": {
+     "diff": 0.0,
+     "ci": [
+      -1.7,
+      1.6
+     ],
+     "verdict": "tie"
+    },
+    "ocria": {
+     "diff": 4.4,
+     "ci": [
+      1.4,
+      7.6
+     ],
+     "verdict": "myna"
+    }
+   },
+   "docs": 1029
+  }
+ ],
+ "behind": [
+  {
+   "opp": "indra",
+   "group": "OmniParseBench 1.10.11 · tags",
+   "name": "Chinese (cmn)",
+   "myna": 61.9,
+   "other": 75.5,
+   "diff": -13.6,
+   "ci": [
+    -22.6,
+    -4.6
+   ],
+   "n": 50
+  },
+  {
+   "opp": "indra",
+   "group": "ParseBench-2",
+   "name": "Text",
+   "myna": 69.2,
+   "other": 71.3,
+   "diff": -2.0,
+   "ci": [
+    -3.8,
+    -0.2
+   ],
+   "n": null
+  },
+  {
+   "opp": "indra",
+   "group": "OmniParseBench 1.10.11 · suites",
+   "name": "Photographed documents",
+   "myna": 71.6,
+   "other": 77.9,
+   "diff": -6.4,
+   "ci": [
+    -12.3,
+    -0.3
+   ],
+   "n": 71
+  },
+  {
+   "opp": "indra",
+   "group": "OmniParseBench 1.10.11 · suites",
+   "name": "Multilingual PDFs (FinePDFs)",
+   "myna": 79.9,
+   "other": 84.3,
+   "diff": -4.4,
+   "ci": [
+    -8.6,
+    -0.3
+   ],
+   "n": 92
+  },
+  {
+   "opp": "ocria",
+   "group": "ParseBench-2",
+   "name": "Text",
+   "myna": 69.2,
+   "other": 74.7,
+   "diff": -5.5,
+   "ci": [
+    -7.2,
+    -3.8
+   ],
+   "n": null
+  },
+  {
+   "opp": "ocria",
+   "group": "OmniDocBench",
+   "name": "Text, mixed (page mean)",
+   "myna": 0.4196,
+   "other": 0.3695,
+   "diff": 0.0501,
+   "ci": [
+    0.0068,
+    0.0961
+   ],
+   "n": 94
+  }
+ ],
+ "notes": {
+  "indra_pb2": true,
+  "speed": "Intel i7-10700K; 300 OmniParseBench pages; one single-threaded worker per process, warmed before timing. Myna 1.0.0 was measured on 18 December; Indra OCR (5 December) and OCRia-nano (8 December) in earlier sessions with the same script, in which a reference build re-timed on 18 December stayed within 4% of its earlier speed."
+ }
+}
