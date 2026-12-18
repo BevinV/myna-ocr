@@ -3,9 +3,9 @@
 A compact, CPU-first document OCR system. Every model is a small ONNX network with fewer than
 one million parameters, and the whole pipeline runs on a CPU with no GPU.
 
-<p align="center"><img alt="Myna reading three pages: a scanned table from 1844, a born-digital math page (arXiv, CC0) and a handwritten affidavit from 1832. Left: the page with blocks in reading order. Right: the unedited output." src="assets/myna_hero.gif" width="960"></p>
+<p align="center"><a href="https://github.com/BevinV/myna-ocr/releases/download/v1.0.0/myna_hero.mp4"><img alt="Myna reading three pages: a scanned table from 1844, a born-digital math page (arXiv, CC0) and a handwritten affidavit from 1832. Left: the page with blocks in reading order. Right: the unedited output." src="assets/myna_hero.gif" width="640"></a></p>
 
-<p align="center"><sub>Unedited Myna 1.0.0 output on a Wikisource scan (1844), arXiv:2612.29204 (CC0) and a US National Archives affidavit (1832). The pages were picked to show each feature; average accuracy is in the results below. Timings are single-thread CPU.</sub></p>
+<p align="center"><sub>Unedited Myna 1.0.0 output on a Wikisource scan (1844), arXiv:2612.29204 (CC0) and a US National Archives affidavit (1832). The pages were picked to show each feature; average accuracy is in the results below. Timings are single-thread CPU. Click for the full-resolution video.</sub></p>
 
 ## Features
 
