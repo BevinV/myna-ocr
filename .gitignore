@@ -1,0 +1,30 @@
+# Python
+__pycache__/
+*.pyc
+.venv/
+.pytest_cache/
+.ruff_cache/
+*.egg-info/
+build/
+dist/
+
+# backups and partial downloads
+*.bak*
+*.part
+
+# build products, weights and data (models ship as release assets; data is rebuilt)
+*.so
+*.pt
+*.onnx
+*.npz
+*.bin
+*.jsonl
+*.jsonl.gz
+models/
+runs/
+data/
+
+# logs and benchmark runs
+*.log
+opb_*/
+release/check/

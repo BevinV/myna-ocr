@@ -1,0 +1,50 @@
+[build-system]
+requires = ["setuptools>=68", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "myna-ocr"
+version = "1.0.0"
+description = "Compact, CPU-first document OCR: text layer + OCR, layout, tables and math, every model under 1M parameters"
+readme = "README.md"
+requires-python = ">=3.10"
+license = {text = "Apache-2.0"}
+dependencies = [
+    "numpy",
+    "onnxruntime",
+    "opencv-python-headless",
+    "pypdfium2>=4.30,<6",  # convert() re-initialises pdfium per document (see Converter)
+    "python-bidi",
+    "threadpoolctl",
+    "marisa-trie",
+    "Pillow",              # only for image formats OpenCV cannot read
+]
+
+classifiers = ["License :: OSI Approved :: Apache Software License", "Programming Language :: Python :: 3", "Operating System :: OS Independent"]
+
+[project.optional-dependencies]
+train = [
+    "torch",
+    "onnx",                # torch.onnx.export
+    "fontTools",
+    "pyarrow",
+    "huggingface_hub",
+    "rapidfuzz",
+    "mini-racer",          # KaTeX in an embedded V8 (mathdata)
+]
+bench = ["omni_parse_bench"]
+dev = ["pytest", "pyflakes"]
+
+[project.scripts]
+myna-ocr = "myna_ocr.cli:main"
+
+[tool.setuptools.packages.find]
+include = ["myna_ocr*"]
+
+[tool.setuptools.package-data]
+# the native helpers are built by hand (myna_ocr/native/build.sh); their sources ship with the package
+myna_ocr = ["math_cmds.json", "native/*.c", "native/build.sh"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["."]

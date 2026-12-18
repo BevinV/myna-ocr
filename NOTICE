@@ -1,0 +1,43 @@
+Myna OCR
+Third-party code and data notices.
+
+======================================================================
+Bundled code
+======================================================================
+
+KaTeX 0.16.22 (mathdata/katex/katex.js)
+  Copyright (c) 2013-2020 Khan Academy and other contributors
+  MIT License; the full text is in mathdata/katex/LICENSE.
+  Used at data-building time only (LaTeX -> MathML); not part of the runtime package.
+
+======================================================================
+Fonts
+======================================================================
+
+Synthetic training lines are rendered with fonts from the Google Fonts repository
+(https://github.com/google/fonts), each under the SIL Open Font License 1.1, the Apache License 2.0
+or the Ubuntu Font Licence 1.0 as recorded per file by recdata/fetch_fonts.py. No font files are
+distributed with this repository or the model weights.
+
+======================================================================
+Training data
+======================================================================
+
+The model weights were trained on data derived from the sources below. They are not
+redistributed here. See DATA.md for how each one is used, and for the items whose licences
+are still to be verified.
+
+  FinePDFs (HuggingFaceFW/finepdfs)              ODC-By 1.0
+  Common Crawl                                   Common Crawl Terms of Use
+  DocLayNet v1.2 (IBM)                           CDLA-Permissive-1.0
+  PubTables-1M (Microsoft)                       CDLA-Permissive-2.0
+  FinTabNet / FinTabNet.c                        CDLA-Permissive-1.0 (original FinTabNet)
+  Wikisource transcriptions                      CC BY-SA (attribution: Wikisource contributors)
+  Wikimedia Commons scans                        public domain
+  Library of Congress, By the People             public domain
+  GNHK (GoodNotes)                               CC BY 4.0
+  school_notebooks EN / RU (ai-forever)          MIT (to verify)
+  Digital Peter (ai-forever)                     MIT (to verify)
+  NorHand v3, Belfort, POPP (Teklia line sets)   CC BY 4.0 (to verify)
+  cBAD 2019, READ 2016                           CC BY 4.0
+  arXiv papers via Common Pile v0.1              CC BY / CC BY-SA / CC0 per paper

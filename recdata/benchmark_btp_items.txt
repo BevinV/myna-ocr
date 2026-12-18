@@ -1,0 +1,22 @@
+# Library of Congress item ids (By the People) that OmniParseBench's handwriting suite draws pages from.
+# recdata/btp_prep.py skips every page of these items.
+mss154040007
+mss154040052
+mss154040056
+mss154040117
+mss154040146
+mss154040147
+mss154040162
+mss154040168
+mss154040265
+mss154040267
+mss154040275
+mss154040396
+mss154040407
+mss154040424
+mss154040425
+mss154040426
+mss154040428
+mss154040440
+mss154040452
+mss154040487
