@@ -266,6 +266,10 @@ Trainers use the GPU when one is available (`DEV=cpu` or `DEV=cuda:1` overrides)
 - Fonts come from the Google Fonts repository at its current state (not pinned) plus fonts the
   machine has installed.
 
+## Custom tuning
+
+Need it tuned for your documents? Get in touch: bevinalpaca@gmail.com
+
 ## Licence
 
 Code and weights are released under the [Apache License 2.0](https://github.com/BevinV/myna-ocr/blob/main/LICENSE). Third-party code and data are listed in [NOTICE](https://github.com/BevinV/myna-ocr/blob/main/NOTICE) and [DATA.md](https://github.com/BevinV/myna-ocr/blob/main/DATA.md).
