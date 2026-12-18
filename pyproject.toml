@@ -12,8 +12,8 @@ license = {text = "Apache-2.0"}
 dependencies = [
     "numpy",
     "onnxruntime",
-    "opencv-python-headless",
-    "pypdfium2>=4.30,<6",  # convert() re-initialises pdfium per document (see Converter)
+    "opencv-python-headless>=4.8,<5",  # OpenCV 5 changes the output; benchmarks were measured on 4.x
+    "pypdfium2>=4.30,<5",  # pypdfium2 5 renders pages slightly differently; convert() re-initialises pdfium per document
     "python-bidi",
     "threadpoolctl",
     "marisa-trie",

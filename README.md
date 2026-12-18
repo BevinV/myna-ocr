@@ -3,7 +3,7 @@
 A compact, CPU-first document OCR system. Every model is a small ONNX network with fewer than
 one million parameters, and the whole pipeline runs on a CPU with no GPU.
 
-<p align="center"><a href="https://github.com/BevinV/myna-ocr/releases/download/v1.0.0/myna_hero.mp4"><img alt="Myna reading three pages: a scanned table from 1844, a born-digital math page (arXiv, CC0) and a handwritten affidavit from 1832. Left: the page with blocks in reading order. Right: the unedited output." src="assets/myna_hero.gif" width="640"></a></p>
+<p align="center"><a href="https://github.com/BevinV/myna-ocr/releases/download/v1.0.0/myna_hero.mp4"><img alt="Myna reading three pages: a scanned table from 1844, a born-digital math page (arXiv, CC0) and a handwritten affidavit from 1832. Left: the page with blocks in reading order. Right: the unedited output." src="https://raw.githubusercontent.com/BevinV/myna-ocr/main/assets/myna_hero.gif" width="640"></a></p>
 
 <p align="center"><sub>Unedited Myna 1.0.0 output on a Wikisource scan (1844), arXiv:2612.29204 (CC0) and a US National Archives affidavit (1832). The pages were picked to show each feature; average accuracy is in the results below. Timings are single-thread CPU. Click for the full-resolution video.</sub></p>
 
@@ -28,11 +28,21 @@ one million parameters, and the whole pipeline runs on a CPU with no GPU.
 Python 3.10 or newer.
 
 ```bash
-pip install -e .            # runtime (or: pip install myna-ocr)
+pip install myna-ocr
+```
+
+From source, with the optional extras:
+
+```bash
+git clone https://github.com/BevinV/myna-ocr && cd myna-ocr
+pip install -e .            # runtime
 pip install -e .[train]     # + training and data-building dependencies
 pip install -e .[bench]     # + the OmniParseBench harness
 pip install -e .[dev]       # + pytest, pyflakes
 ```
+
+OpenCV and pypdfium2 are kept below version 5: their version 5 releases change the output slightly, and the
+benchmark numbers were measured with 4.x.
 
 ### Models
 
@@ -42,17 +52,19 @@ The model weights are not stored in this repository. They are on Hugging Face at
 ```bash
 pip install huggingface_hub
 hf download greasebird/myna-ocr --local-dir models/
-``` A folder holds
-`det.onnx`, the recognizers (`rec*.onnx` and `meta*.json`) and the optional stage models
-(`refine.onnx`, `orient.onnx`, `router.onnx`, `wordgraph*.onnx`, `tab.onnx`, `glyphtree*.onnx`,
-`mathdet*`, `glyphcls*`, lexicons). Each optional model turns on its stage when it is present.
+```
+
+The folder holds the line detector (`det.onnx`, `refine.onnx`, `orient.onnx`), the script routers
+(`router.onnx`, `router6.onnx`), the readers (`rec_topk*.onnx` with their `meta*.json`), the layout and table
+models (`wordgraph_mt.onnx`, `wordgraph_tab.onnx`, `tab.onnx`, `order.onnx`), the math models
+(`glyphtree_mt.onnx`, `formdet.onnx`, `mathenc.onnx`, `mathdec.onnx`), the inline-math gate (`inl_gate.npz`) and
+the lexicons. Each optional model turns on its stage when it is present.
 
 ### Native helpers (optional)
 
-`myna_ocr/native/build.sh` builds four small C libraries next to itself: `libpdfchars.so` (PDF
-character extraction), `libdrawn.so` (drawn-glyph test), `liblexbeam.so` (lexicon scoring) and
-`libwgnb.so` (WordGraph neighbours). Each has a pure-Python fallback that gives identical results.
-The libraries are not built by `pip install`. Build them once after installing:
+`myna_ocr/native/build.sh` builds 13 small C libraries next to itself (PDF character extraction, line
+decoding, lexicon scoring, WordGraph and table helpers, among others). They only make Myna faster: each has a
+pure-Python fallback that gives byte-identical output. The libraries are not built by `pip install`. Build them once after installing:
 
 ```bash
 bash myna_ocr/native/build.sh          # needs gcc; links against the libpdfium.so that pypdfium2 ships
@@ -107,13 +119,13 @@ and scorer; confidence intervals are paired bootstraps by page.
 
 
 <picture>
-  <source media="(prefers-color-scheme: dark)" srcset="assets/accuracy_vs_size_dark.png">
-  <img alt="OmniParseBench headline vs stored network weights" src="assets/accuracy_vs_size_light.png" width="760">
+  <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/BevinV/myna-ocr/main/assets/accuracy_vs_size_dark.png">
+  <img alt="OmniParseBench headline vs stored network weights" src="https://raw.githubusercontent.com/BevinV/myna-ocr/main/assets/accuracy_vs_size_light.png" width="760">
 </picture>
 
 <picture>
-  <source media="(prefers-color-scheme: dark)" srcset="assets/benchmarks_dark.png">
-  <img alt="Myna 1.0.0, Indra OCR 1.2.0 and OCRia-nano 1.5.0 on three benchmarks" src="assets/benchmarks_light.png" width="760">
+  <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/BevinV/myna-ocr/main/assets/benchmarks_dark.png">
+  <img alt="Myna 1.0.0, Indra OCR 1.2.0 and OCRia-nano 1.5.0 on three benchmarks" src="https://raw.githubusercontent.com/BevinV/myna-ocr/main/assets/benchmarks_light.png" width="760">
 </picture>
 
 ### OmniParseBench (v1.10.11 scorer, all 2,937 pages, 16,288 tests; higher is better)
@@ -180,8 +192,8 @@ process per column entry. Workers load their models and read one warm-up page be
 loading is not included. Indra OCR was measured with the same script on the same machine in an earlier session.
 
 <picture>
-  <source media="(prefers-color-scheme: dark)" srcset="assets/speed_dark.png">
-  <img alt="Pages per second at 1, 4 and 8 workers" src="assets/speed_light.png" width="760">
+  <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/BevinV/myna-ocr/main/assets/speed_dark.png">
+  <img alt="Pages per second at 1, 4 and 8 workers" src="https://raw.githubusercontent.com/BevinV/myna-ocr/main/assets/speed_light.png" width="760">
 </picture>
 
 | Workers | Myna 1.0.0 | Indra OCR 1.2.0 |
@@ -217,7 +229,7 @@ python -m pytest -q tests
 Training and data code run from the repository root as modules, for example
 `python -m train.train_rec --help`. Generated data lives under `$MYNA_DATA`, which defaults to
 `./data`. Each script's docstring gives its inputs and outputs. Every trainer takes `--seed`.
-The sources and their licences are listed in [DATA.md](DATA.md).
+The sources and their licences are listed in [DATA.md](https://github.com/BevinV/myna-ocr/blob/main/DATA.md).
 
 1. **Text and fonts:** `recdata/fetch_text.py` (FinePDFs, decontaminated against the benchmark),
    `recdata/fetch_fonts.py` and `fetch_fonts_extra.py`.
@@ -254,4 +266,4 @@ Trainers use the GPU when one is available (`DEV=cpu` or `DEV=cuda:1` overrides)
 
 ## Licence
 
-Code and weights are released under the [Apache License 2.0](LICENSE). Third-party code and data are listed in [NOTICE](NOTICE) and [DATA.md](DATA.md).
+Code and weights are released under the [Apache License 2.0](https://github.com/BevinV/myna-ocr/blob/main/LICENSE). Third-party code and data are listed in [NOTICE](https://github.com/BevinV/myna-ocr/blob/main/NOTICE) and [DATA.md](https://github.com/BevinV/myna-ocr/blob/main/DATA.md).
