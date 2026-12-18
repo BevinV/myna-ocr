@@ -7,6 +7,8 @@ one million parameters, and the whole pipeline runs on a CPU with no GPU.
 
 <p align="center"><sub>Unedited Myna 1.0.0 output on a Wikisource scan (1844), arXiv:2612.29204 (CC0) and a US National Archives affidavit (1832). The pages were picked to show each feature; average accuracy is in the results below. Timings are single-thread CPU. Click for the full-resolution video.</sub></p>
 
+**Try it in your browser:** [Myna OCR on Hugging Face Spaces](https://huggingface.co/spaces/hugging-apps/myna-ocr)
+
 ## Features
 
 - **PDF text layer plus OCR.** Pages with a usable text layer are read from it directly. Scanned
