@@ -189,18 +189,18 @@ OCRia-nano should be read as a tie.
 
 Pages per second on one Intel i7-10700K (8 cores, 16 threads), 300 OmniParseBench pages, one single-threaded worker
 process per column entry. Workers load their models and read one warm-up page before the clock starts, so model
-loading is not included. Indra OCR was measured with the same script on the same machine in an earlier session.
+loading is not included. Indra OCR and OCRia-nano were measured with the same script on the same machine in earlier sessions.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/BevinV/myna-ocr/main/assets/speed_dark.png">
   <img alt="Pages per second at 1, 4 and 8 workers" src="https://raw.githubusercontent.com/BevinV/myna-ocr/main/assets/speed_light.png" width="760">
 </picture>
 
-| Workers | Myna 1.0.0 | Indra OCR 1.2.0 |
-|---:|---:|---:|
-| 1 | 1.61 | 1.04 |
-| 4 | 5.26 | 2.45 |
-| 8 | 6.76 | 2.38 |
+| Workers | Myna 1.0.0 | Indra OCR 1.2.0 | OCRia-nano 1.5.0 |
+|---:|---:|---:|---:|
+| 1 | **1.61** | 1.04 | 0.68 |
+| 4 | **5.26** | 2.45 | 2.18 |
+| 8 | **6.76** | 2.38 | 2.71 |
 
 `tools/run_full.sh` (run plus grade) and `tools/speed_pair.sh` (throughput) reproduce the OmniParseBench numbers; both
 need the `bench` extra.
