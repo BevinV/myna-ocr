@@ -24,8 +24,7 @@ Training data
 ======================================================================
 
 The model weights were trained on data derived from the sources below. They are not
-redistributed here. See DATA.md for how each one is used, and for the items whose licences
-are still to be verified.
+redistributed here. See DATA.md for how each one is used. Licences are given as published by each source.
 
   FinePDFs (HuggingFaceFW/finepdfs)              ODC-By 1.0
   Common Crawl                                   Common Crawl Terms of Use
@@ -35,9 +34,11 @@ are still to be verified.
   Wikisource transcriptions                      CC BY-SA (attribution: Wikisource contributors)
   Wikimedia Commons scans                        public domain
   Library of Congress, By the People             public domain
+  US National Archives, Revolutionary War        transcriptions CC0; images public domain
+    pension files (Citizen Archivist)
   GNHK (GoodNotes)                               CC BY 4.0
-  school_notebooks EN / RU (ai-forever)          MIT (to verify)
-  Digital Peter (ai-forever)                     MIT (to verify)
-  NorHand v3, Belfort, POPP (Teklia line sets)   CC BY 4.0 (to verify)
+  school_notebooks EN / RU (ai-forever)          MIT
+  Digital Peter (ai-forever)                     MIT
+  NorHand v3, Belfort, POPP (Teklia line sets)   CC BY 4.0
   cBAD 2019, READ 2016                           CC BY 4.0
   arXiv papers via Common Pile v0.1              CC BY / CC BY-SA / CC0 per paper

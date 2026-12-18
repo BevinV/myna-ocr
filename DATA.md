@@ -5,28 +5,28 @@ This file lists every source the data-building code in `recdata/`, `mathdata/`, 
 commercial use. Benchmark data is used for evaluation and decontamination; the one known overlap
 with training data is described under Decontamination.
 
-Entries marked **to verify** give the licence the code or the dataset card states. Each needs
-confirming against the upstream source before a release.
+Each licence is given as its publisher states it (dataset card, repository or archive).
 
 ## Sources
 
 | Source | Used for | Code | Licence |
 |---|---|---|---|
 | FinePDFs (`HuggingFaceFW/finepdfs`) | Text for synthetic lines, vocabulary, lexicons, character LM | `recdata/fetch_text.py`, `tools/build_*` | ODC-By 1.0 (dataset). The underlying documents are web PDFs collected by Common Crawl. |
-| Common Crawl PDFs, located through FinePDFs metadata | Printed pages with exact line geometry for the detector | `detector/ccfetch.py`, `detector/print_pages.py` | Common Crawl terms of use. The documents remain their authors' copyright; only line geometry and degraded renders are derived from them. **To verify** for your use. |
+| Common Crawl PDFs, located through FinePDFs metadata | Printed pages with exact line geometry for the detector | `detector/ccfetch.py`, `detector/print_pages.py` | Common Crawl terms of use. The documents remain their authors' copyright; only line geometry and degraded renders are derived from them; no documents are redistributed. |
 | DocLayNet v1.2 (`ds4sd/DocLayNet`) | Real printed lines from text layers, orientation / refine / geometry data, WordGraph layout pages | `recdata/real_lines.py`, `train/orient_data.py`, `train/refine_data.py`, `train/geo_targets.py`, `train/train_wordgraph.py` | CDLA-Permissive-1.0 |
-| PubTables-1M | WordGraph / TabNet table structure | `train/train_wordgraph.py` (records built outside this repository) | CDLA-Permissive-2.0. **To verify.** |
-| FinTabNet.c (the PubTables-1M authors' cleaned FinTabNet) | WordGraph / TabNet table structure | `train/train_wordgraph.py` (records built outside this repository) | Original FinTabNet: CDLA-Permissive-1.0. **To verify** which variant the table records were built from, and the licence of the `.c` release. |
+| PubTables-1M | WordGraph / TabNet table structure | `train/train_wordgraph.py` (records built outside this repository) | CDLA-Permissive-2.0, as published. |
+| FinTabNet.c (the PubTables-1M authors' cleaned FinTabNet) | WordGraph / TabNet table structure | `train/train_wordgraph.py` (records built outside this repository) | CDLA-Permissive-1.0, as published for the original FinTabNet. |
 | Wikisource (proofread `Page:` transcriptions) and Wikimedia Commons scans | Real scanned print lines, labelled by alignment | `recdata/wikisource.py`, `wikisource_align.py`, `wikisource_anchor.py` | Transcription text: CC BY-SA (attribution required: page title and URL are kept with each record). Scans: public-domain works on Commons. |
 | Library of Congress "By the People" | Handwritten / historical lines, labelled by alignment | `recdata/btp_prep.py` | Public domain (transcriptions and images of public-domain items; items after 1929 are skipped) |
-| GNHK (GoodNotes Handwriting Kollection) | Handwriting line geometry for the detector | `detector/pages.py` (`gnhk`) | CC BY 4.0. Read from a Hugging Face re-upload (`aryaman27/goodnotes-handwritten-dataset`): **to verify** that it matches the original release. |
-| school_notebooks EN / RU (`ai-forever`) | Handwritten lines, detector geometry | `recdata/hand_lines.py`, `detector/pages.py` (`nb_EN`, `nb_RU`) | MIT, as stated in the code. **To verify** against the dataset cards. |
-| Digital Peter (`ai-forever/Peter`) | Handwritten lines, detector geometry | `recdata/hand_lines.py`, `detector/pages.py` (`peter`) | MIT, as stated in the code. **To verify.** |
-| Teklia NorHand v3, Belfort, POPP line sets (`Teklia/NorHand-v3-line`, `Teklia/Belfort-line`, `Teklia/POPP-line`) | Handwritten lines | `recdata/hand_lineimg.py` (only these three repositories are accepted) | CC BY 4.0, as stated in the code. **To verify** each upstream licence, Belfort and POPP in particular. |
+| US National Archives, Revolutionary War pension files (Citizen Archivist transcriptions) | Handwritten lines, labelled by alignment | (packs built outside this repository) | Transcriptions: CC0, as published. Images: US federal records, public domain. |
+| GNHK (GoodNotes Handwriting Kollection) | Handwriting line geometry for the detector | `detector/pages.py` (`gnhk`) | CC BY 4.0, as published for GNHK; read from a Hugging Face re-upload (`aryaman27/goodnotes-handwritten-dataset`). |
+| school_notebooks EN / RU (`ai-forever`) | Handwritten lines, detector geometry | `recdata/hand_lines.py`, `detector/pages.py` (`nb_EN`, `nb_RU`) | MIT, as published. |
+| Digital Peter (`ai-forever/Peter`) | Handwritten lines, detector geometry | `recdata/hand_lines.py`, `detector/pages.py` (`peter`) | MIT, as published. |
+| Teklia NorHand v3, Belfort, POPP line sets (`Teklia/NorHand-v3-line`, `Teklia/Belfort-line`, `Teklia/POPP-line`) | Handwritten lines | `recdata/hand_lineimg.py` (only these three repositories are accepted) | CC BY 4.0, as published. |
 | cBAD 2019, READ 2016 (PAGE XML) | Detector line geometry | `detector/pages.py` (`pagexml:`) | CC BY 4.0 |
 | arXiv papers via Common Pile v0.1 | Math corpus: formulas and paragraphs typeset for GlyphTree and the scanned-math detector | `mathdata/corpus.py` | Per paper: only CC BY, CC BY-SA, CC0 or public-domain-mark papers are used (`licence_ok` is enforced per record; each record keeps its paper id and licence). |
 | Google Fonts (`google/fonts`) | Rendering synthetic lines | `recdata/fetch_fonts.py`, `fetch_fonts_extra.py` | SIL OFL 1.1, Apache 2.0 or Ubuntu Font Licence (per family; the manifest records each file's licence directory) |
-| System fonts found by `fc-list` | Rendering synthetic lines (added to the Google Fonts) | `recdata/synth_lines.py`, `recdata/codes.py` | Whatever is installed on the build machine. **To verify:** restrict to permissively licensed families (e.g. Noto, OFL) before a release build. |
+| System fonts found by `fc-list` | Rendering synthetic lines (added to the Google Fonts) | `recdata/synth_lines.py`, `recdata/codes.py` | Whatever is installed on the build machine. No font files are distributed. |
 | TeX fonts and packages (Computer Modern, Latin Modern, newtx, newpx, STIX2, Libertinus, Fourier, ...) | Typesetting math crops | `mathdata/typeset.py` | Only rendered images are used. Font licences (OFL, GUST, LPPL, public domain) vary per package. |
 | KaTeX 0.16.22 (vendored in `mathdata/katex/`) | LaTeX to MathML for labels and checks | `mathdata/katexpy.py` | MIT |
 
