@@ -9,7 +9,8 @@ one million parameters, and the whole pipeline runs on a CPU with no GPU.
 
 **Scope.** Built for documents: PDFs, scans and photographs of pages. Not for scene text or app screenshots.
 
-**Try it in your browser:** [demo site](https://bevinv.github.io/myna-ocr/) (playground, results and write-up) or [Myna OCR on Hugging Face Spaces](https://huggingface.co/spaces/hugging-apps/myna-ocr)
+**Try it:** [run Myna in your browser](https://bevinv.github.io/myna-ocr/browser/) (it reads files on your own computer; nothing is uploaded),
+the [demo site](https://bevinv.github.io/myna-ocr/) (playground, results and write-up) or [Myna OCR on Hugging Face Spaces](https://huggingface.co/spaces/hugging-apps/myna-ocr)
 
 ## Features
 
