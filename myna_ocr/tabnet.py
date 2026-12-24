@@ -310,6 +310,40 @@ def _clusters(p, thr=0.5):
 THR = (0.5, 0.5, 0.5)   # merge thresholds: same cell, same row, same column
 
 
+ROW_SPLIT = os.environ.get("MYNA_TAB_ROWSPLIT", "0") == "1"   # 12-23: two printed rows grouped as one are two
+
+
+def _split_rows(cb, rows: dict, cols: dict, nrow: int):
+    """A row in which most columns hold two cells, one above the other, is two rows (a header line and the first data
+    line grouped as one: their cells would share a slot and be glued together)."""
+    r = 0
+    while r < nrow:
+        ks = [k for k in rows if rows[k] == (r, r)]
+        by: dict = {}
+        for k in ks:
+            by.setdefault(cols[k], []).append(k)
+        two = [sorted(g, key=lambda k: cb[k, 1]) for g in by.values() if len(g) == 2]
+        two = [g for g in two if cb[g[0], 3] <= cb[g[1], 1] + 0.15 * (cb[g[1], 3] - cb[g[1], 1])]
+        if len(two) >= 2 and 2 * len(two) >= len(by):
+            up, lo = max(cb[g[0], 3] for g in two), min(cb[g[1], 1] for g in two)
+            h = float(_fmedian([cb[g[1], 3] - cb[g[1], 1] for g in two]))
+            if up <= lo + 0.3 * h:
+                y = (up + lo) / 2
+                new = {}
+                for k, (a, b) in rows.items():
+                    if a > r:
+                        new[k] = (a + 1, b + 1)
+                    elif b > r or a < r:   # spans past this row
+                        new[k] = (a, b + 1) if b >= r else (a, b)
+                    elif cb[k, 1] < y - 0.6 * h and cb[k, 3] > y + 0.6 * h:   # stands beside both
+                        new[k] = (r, r + 1)
+                    else:
+                        new[k] = (r, r) if (cb[k, 1] + cb[k, 3]) / 2 < y else (r + 1, r + 1)
+                rows, nrow = new, nrow + 1
+        r += 1
+    return rows, nrow
+
+
 def decode(words: list, pair: np.ndarray, node: np.ndarray, cells: list | None = None) -> dict:
     """pair [3, N, N], node [N, 4] probabilities -> {"cells": [(r0, r1, c0, c1, word ids, head, prh)],
     "nrow", "ncol"}.  cells: the word groups to use as cells (default: clusters of pair[0])."""
@@ -351,6 +385,8 @@ def decode(words: list, pair: np.ndarray, node: np.ndarray, cells: list | None =
 
     rows, nrow = axis(prow, rspan, 1, 3, THR[1])
     cols, ncol = axis(pcol, cspan, 0, 2, THR[2])
+    if ROW_SPLIT:
+        rows, nrow = _split_rows(cb, rows, cols, nrow)
     out = []
     for k, g in enumerate(cells):
         r0, r1 = rows[k]
@@ -400,6 +436,31 @@ def cell_text(words: list, ids: list[int], sep: str = " ") -> str:
     return sep.join(out)
 
 
+SECROW = os.environ.get("MYNA_TAB_SECROW", "prh")   # 12-23 im10: "" off | geo: centred over the table | prh: the net's section-row flag | either
+
+
+def _section_row(words: list, cells: list, grid: list, r: int, nrow: int, ncol: int, heads: list):
+    """The only cell of a body row when it is a section title over the whole table ('Celiac Disease' centred between two
+    ruled groups): it spans every column, not the one it happens to stand in.  None for any other row."""
+    ks = [k for k in grid[r] if k is not None]
+    if ncol < 3 or r in heads or r == 0 or r == nrow - 1 or not ks or ks[0] < 0 or any(k >= 0 for k in ks[1:]):
+        return None
+    k = ks[0]
+    r0, r1, c0, c1, g, _, prh = cells[k]
+    if r0 != r1 or not g or len(ks) != c1 - c0 + 1 or grid[r][c0] != k:   # one row, and no cell from above reaches into it
+        return None
+    if sum(1 for q in grid[r + 1] if q is not None and q >= 0) < 2 or not any(ch.isalpha() for i in g for ch in str(words[i][4])):
+        return None
+    if SECROW in ("prh", "either") and prh:
+        return k
+    if SECROW == "prh":
+        return None
+    x0, x1 = min(words[i][0] for i in g), max(words[i][2] for i in g)
+    ids = [i for c in cells for i in c[4]]
+    a, b = min(words[i][0] for i in ids), max(words[i][2] for i in ids)
+    return k if x0 - a > 0.1 * (b - a) and abs((x0 + x1) - (a + b)) < 0.1 * (b - a) else None   # centre within 5 % of the table's
+
+
 def html(words: list, st: dict) -> str:
     """The table as HTML: a grid of nrow x ncol slots, each cell at its top-left slot with its
     spans; the header rows (from the top, while most of a row's cells are header) as <th>; each printed line of
@@ -428,6 +489,11 @@ def html(words: list, st: dict) -> str:
     for r in range(nrow):
         tag = "th" if r in heads else "td"
         tds = []
+        k = _section_row(words, cells, grid, r, nrow, ncol, heads) if SECROW else None
+        if k is not None:
+            body = "<br>".join(_html.escape(t, quote=False) for t in _cell_lines(cell_text(words, cells[k][4], "\n").split("\n")))
+            out.append(f'<tr><td colspan="{ncol}">{body}</td></tr>')
+            continue
         for c in range(ncol):
             k = grid[r][c]
             if k is None:

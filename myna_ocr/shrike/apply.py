@@ -108,9 +108,10 @@ def _find(md, text, used, left="", right="", glue=(False, False)):
     best = None
     if len(key) < 4 and not (glue[0] or glue[1]):
         pat = _pattern(text)
+        tags = [t.span() for t in _TAG.finditer(md)] if "<" in md else []   # 12-22: never a match inside an HTML tag ('p' of '<p>')
         for m in (pat.finditer(md) if pat else []):
             a, b = m.span()
-            if any(a < e and b > s0 for s0, e in used):
+            if any(a < e and b > s0 for s0, e in used) or any(s0 <= a < e or s0 <= b - 1 < e for s0, e in tags):   # starts / ends inside a tag
                 continue
             k = bisect.bisect_left(idx, a)
             sc = _ctx_score(comp, k, k + len(key), lk, rk) if (lk or rk) else 0

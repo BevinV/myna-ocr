@@ -49,6 +49,18 @@ FB_LAZY = float(os.environ.get("MYNA_FB_LAZY", "0.8"))   # 2026-11-26 speed: > 0
 # whose first expert already read it with >= FB_NATIVE native letters at >= this confidence
 FB_P6MIN = float(os.environ.get("MYNA_FB_P6MIN", "2"))  # 11-30 19z: fallback W reads off (router6 retrained on real lines; full OPB 19w+fboff 12,899, net -1 n.s., rare-script rows = 19o)   # 2026-11-26 speed: a fallback W line is read by another expert only
 # when router6 gives that expert at least this probability for the line (per line; the page-level prior failed)
+L2_CONF = float(os.environ.get("MYNA_L2_CONF", "0"))       # 12-22 night: > 0: L lines read below this confidence are read again by the 48-row L (rec_topk_L2)
+L2_HSKIP = float(os.environ.get("MYNA_L2_HSKIP", "0"))   # > 0: a line the 48-row L has read again and that now stands at >= this is not sent to H
+L2_AFTER = float(os.environ.get("MYNA_L2_AFTER", "0.95"))   # > 0: the 48-row L reads last: only lines that L and H both leave below this
+L2_OMIT = os.environ.get("MYNA_L2_OMIT", "1") == "1"   # a shorter third reading is scored over the length of the line
+L2_OOV = float(os.environ.get("MYNA_L2_OOV", "0"))   # > L2_AFTER: so are lines below this that hold a lower-case word the lexicon does not know
+L2_AGREE = float(os.environ.get("MYNA_L2_AGREE", "0.7"))   # < 1: a line on which L and H read the same text needs no third reading at or above this
+L2_BLEND = os.environ.get("MYNA_L2_BLEND", "0") == "1"   # a line it wins carries the mean of the two readers' confidences
+L2_MARGIN = float(os.environ.get("MYNA_L2_MARGIN", "0"))   # its reading wins when its confidence > L's - this
+RV2_GROUP = os.environ.get("MYNA_RV2_GROUP", "1") == "1"   # 12-22 route_v2 (rv2.py): its group head routes the lines
+RV2_HW = float(os.environ.get("MYNA_RV2_HW", "0"))        # > 0: an L line goes to H only at route_v2 p(handwritten) >= this
+RV2_HW_LOW = float(os.environ.get("MYNA_RV2_HW_LOW", "0"))   # with RV2_HW: an L line read below this confidence goes to H anyway
+RV2_JUNK = float(os.environ.get("MYNA_RV2_JUNK", "0"))    # > 0: a line at route_v2 p(non-text) >= this reads nothing
 HW_CONF = float(os.environ.get("MYNA_HW_CONF", "0.995"))   # 11-26 FiLM H: 0.97 (0.95: 284, 0.97: 285, 0.99: 286 hw; noise-level)
 HW_GAIN = float(os.environ.get("MYNA_HW_GAIN", "0.0"))
 # 2026-11-25 CJK rescue: on a page with >= CJK_PAGE of its lines routed to C, an L line read below CJK_CONF whose router
@@ -93,6 +105,9 @@ SCRIPTFIX = os.environ.get("MYNA_SCRIPTFIX", "1") == "1"   # Final-11: on by def
 VAR_MIN, VAR_RATIO = 5, 4.0   # page variant prior: Simplified-only forms needed, and their ratio to Traditional-only
 TALL_PAGE = float(os.environ.get("MYNA_TALL_PAGE", "0.3"))   # taller strips only on pages with >= this share of lines routed to W
 TALL_KEYS = set(os.environ.get("MYNA_TALL_KEYS", "W_wsea,W_winb").split(","))   # experts that read the taller strips (pipeline TALL_MUL)
+WPAD = float(os.environ.get("MYNA_WPAD", "0.4"))   # 12-21 night: > 0 = W experts read a strip padded WPAD x H beyond each end (crop.PadHi)
+WPAD_KEYS = set(os.environ.get("MYNA_WPAD_KEYS", "W_wina,W_winb,W_woth,W_wsea").split(","))
+WPAD_PAGE = float(os.environ.get("MYNA_WPAD_PAGE", "0.3"))   # padded strips only on pages with >= this share of lines routed to W (as TALL_PAGE)
 EXPERT_MIN = 4        # a line's own script decides its expert when it has this many letters of an expert's scripts
 EXPERT_AFTER_CJK = os.environ.get("MYNA_EXPERT_AFTER_CJK", "1") == "1"   # 12-15 24a: experts run after the CJK rescue (rescued Korean lines reach C_k)
 KO_MIN1 = os.environ.get("MYNA_KO_MIN1", "1") == "1"   # 12-15 24a: on a Korean-majority page a C line with >= 1 Hangul letter goes to C_k
@@ -111,6 +126,21 @@ EXPERTS = {
 }
 # a line with any of these characters never goes to that expert (kana: a Japanese line is not the Han expert's)
 EXPERT_EXCLUDE = {"h": [(0x3040, 0x30FF), (0x31F0, 0x31FF), (0xFF66, 0xFF9F)]}
+
+# 12-22 (myna105): convert(..., script=) hints.  A hint fixes the reader group of every OCR line (no rescue moves a line
+# to another group) and, for the W experts, the expert; Cyrillic / Greek / non-Latin hints also keep the Latin-only
+# handwriting reader off.  None / "auto" = the router decides, exactly as without hints.
+_W_TAGS = ("wina", "winb", "woth", "wsea")
+SCRIPT_HINTS = {
+    "latin": ("L", None), "cyrillic": ("L", None), "greek": ("L", None),
+    "cjk": ("C", None), "chinese": ("C", None), "japanese": ("C", None), "korean": ("C", "k"),
+    "w": ("W", None), "wina": ("W", "wina"), "winb": ("W", "winb"), "woth": ("W", "woth"), "wsea": ("W", "wsea"),
+    **{k: ("W", "wina") for k in ("devanagari", "bengali", "gurmukhi", "gujarati", "oriya", "odia")},
+    **{k: ("W", "winb") for k in ("tamil", "telugu", "kannada", "malayalam", "sinhala")},
+    **{k: ("W", "woth") for k in ("arabic", "hebrew", "armenian", "georgian", "ethiopic", "amharic")},
+    **{k: ("W", "wsea") for k in ("khmer", "lao", "thai", "myanmar", "burmese")},
+}
+TEXT_TYPES = ("auto", "printed", "handwritten")
 
 
 def _expert_of(text: str, table: dict) -> tuple[str | None, int]:
@@ -145,10 +175,15 @@ class RoutedRecognizer:
         lex_ok = lambda n: (m / f"{n}.txt").exists() or any(m.glob(f"{n}*.marisa"))   # the text list or its prebuilt tries
         if os.environ.get("MYNA_LEX", "1") != "0" and (m / "rec_topk.onnx").exists() and lex_ok("lexicon_L"):
             self.main.enable_lexicon(str(m / "rec_topk.onnx"), str(m / "lexicon_L.txt"), threads)
+        if (L2_CONF > 0 or L2_AFTER > 0) and (m / "rec_topk_L2.onnx").exists():   # 12-22 night: the 48-row L re-reads the lines the 32-row L is unsure of
+            self.recs["L2"] = Recognizer(str(m / "rec_topk_L2.onnx"), str(m / "meta_L2.json"), threads)
+            if self.main.lex is not None:
+                self.recs["L2"].sess_topk = session(str(m / "rec_topk_L2.onnx"), threads); self.recs["L2"].lex = self.main.lex   # the L lexicon, shared
         self.r6 = None
         if (m / "router6.onnx").exists() and os.environ.get("MYNA_ROUTER6", "1") != "0":
             self.r6 = session(str(m / "router6.onnx"), threads)
         self._p6 = None
+        self.hint = None   # 12-22: per-call {'script': ..., 'text_type': ...} set by Converter.convert
         lexw = os.environ.get("MYNA_LEXW", "1") != "0" and lex_ok("lexicon_W")
         if lexw and (m / "rec_topk_W.onnx").exists() and self.r6 is None:
             self.recs["W"].enable_lexicon(str(m / "rec_topk_W.onnx"), str(m / "lexicon_W.txt"), threads, "w")
@@ -173,11 +208,21 @@ class RoutedRecognizer:
             if (os.environ.get("MYNA_HW_LEX", "1") != "0" and (m / "rec_topk_H.onnx").exists() and self.main.lex is not None):
                 self.recs["H"].enable_lexicon(str(m / "rec_topk_H.onnx"), str(m / "lexicon_L.txt"), threads)
                 self.recs["H"].lex.twin_margin = HW_TWIN_MARGIN
+            self.hwg = None
+            if HWGATE2 and (m / "hwgate.onnx").exists():   # 12-20 plan 1C: print-vs-handwriting micro-gate
+                import json as _json
+                self.hwg = session(str(m / "hwgate.onnx"), threads)
+                self.hwg_tau = float(_json.load(open(m / "meta_hwgate.json"))["tau"])
             self.gate = None
             if (HW_GATE or HW_GATE_LAYOUT) and (m / "hw_gate.npz").exists():
                 z = np.load(m / "hw_gate.npz")
                 self.gate = {k: z[k].astype(np.float32) for k in z.files}
                 self.main.want_pooled = True
+        if ((m / "rec_Clay.onnx").exists() or (m / "rec_topk_Clay.onnx").exists()) and os.environ.get("MYNA_CLAY", "1") != "0":
+            # 12-20 diagnostic: a second C model whose readings only the LAYOUT passes see (pipeline swaps them back)
+            self.recs["Clay"] = Recognizer(str(m / "rec_Clay.onnx"), str(m / "meta_Clay.json"), threads)
+            if os.environ.get("MYNA_CHARLM", "1") != "0" and (m / "rec_topk_Clay.onnx").exists() and (m / "charlm_C.npz").exists():
+                self.recs["Clay"].enable_charlm(str(m / "rec_topk_Clay.onnx"), str(m / "charlm_C.npz"), threads)
         for g, r in self.recs.items():   # every group model cuts lines the same way
             if (r.h_scale, r.dy) != (self.main.h_scale, self.main.dy):
                 raise ValueError(f"group {g} model's line geometry (h_scale, dy) = {(r.h_scale, r.dy)} differs from "
@@ -189,6 +234,13 @@ class RoutedRecognizer:
             raise ValueError(f"group models use more than one crop height besides 32: {self.heights}")
         self.hi = hs.pop() if hs else 0
         self.router = session(str(m / "router.onnx"), threads)
+        # 12-22 route_v2 (rv2.py): page-level line model; the pipeline sets rv2_in = (boxes, (W, H)) before each call
+        self.rv2 = None
+        if (m / "route_v2.onnx").exists() and os.environ.get("MYNA_RV2", "1") != "0":
+            from .rv2 import RouteV2
+            self.rv2 = RouteV2(str(m / "route_v2.onnx"), threads)
+        self.rv2_in = None
+        self._rv2p = None
         self.variant = None   # Traditional / Japanese-only form -> Simplified (variant_map.json, wip/variant/build_map.py)
         if (m / "variant_map.json").exists() and os.environ.get("MYNA_VARIANT", "1") != "0":
             import json
@@ -196,12 +248,19 @@ class RoutedRecognizer:
             self.variant = {**vm["to_sc"], **vm["jp_to_sc"]}
             self.var_sc, self.var_tc = set(vm["sc_only"]), set(vm["tc_only"]) | set(vm["jp_to_sc"])
         self.tall = None   # per call: taller strips for the TALL_KEYS experts (set by the pipeline)
+        self.wpad = None   # per call: (normal, tall) padded strips for the WPAD_KEYS experts (set by the pipeline)
         self.stats = {"lines": 0, "second": 0, "garb": 0, "expert": 0, "variant": 0, "hw": 0, "hw_read": 0, "cjk": 0, "cjk_read": 0, "hw_splice": 0, **{g: 0 for g in GROUPS}}
 
     def line_geometry(self, centre, H):
         return self.main.line_geometry(centre, H)
 
     def probs(self, crops: list[np.ndarray]) -> np.ndarray:
+        if self._rv2p is not None and RV2_GROUP:   # 12-22: route_v2's group head replaces router + router6
+            g6 = self._rv2p["group"].astype(np.float32)
+            p3 = np.stack([g6[:, 0], g6[:, 1], g6[:, 2:].sum(1)], 1)
+            self._p6 = np.concatenate([p3[:, :2], g6[:, 2:]], 1)
+            self._p3 = p3
+            return p3
         if self.r6 is not None:   # router6 only chooses the expert of a W line; the L / C / W decision stays the old router's
             self._p6 = self._probs(crops, self.r6)
             self._p3 = self._probs(crops, self.router)
@@ -270,14 +329,24 @@ class RoutedRecognizer:
             dis = own != top
             second = np.where(dis, own, second)
             sure = sure & ~dis
+        h = self.hint or {}
+        if h.get("script") in SCRIPT_HINTS:   # 12-22: script hint: every line to that group, no runner-up
+            gi = GROUPS.index(SCRIPT_HINTS[h["script"]][0])
+            return np.full_like(top, gi), np.full_like(top, -1), other
         return top, np.where(sure, -1, second), other
 
     def _read(self, g, idx, crops, hi):
         """Lines idx read by group g's model -> (text, conf, xs in crop columns) per line.  With router6 the W group
         has no model of its own: each line is read by the expert router6 picks (W_wina / W_winb / W_woth / W_wsea)."""
+        wt = SCRIPT_HINTS.get((self.hint or {}).get("script"), (None, None))[1]
+        if wt is not None and g in self.experts and wt in self.experts[g] and not (g == "W" and self.r6 is not None):
+            return self._read(self.experts[g][wt], idx, crops, hi)   # 12-22: hinted expert (Korean, or W without router6)
         if g == "W" and self.r6 is not None and self._p6 is not None:
             tags = ("wina", "winb", "woth", "wsea")
             ex = np.argmax(self._p6[np.asarray(idx, int), 2:], 1)
+            wt = SCRIPT_HINTS.get((self.hint or {}).get("script"), (None, None))[1]
+            if wt is not None:   # 12-22: hinted W expert
+                ex = np.full(len(idx), tags.index(wt))
             out = [None] * len(idx)
             for e in range(4):
                 sel = np.flatnonzero(ex == e)
@@ -342,11 +411,34 @@ class RoutedRecognizer:
                 for j, r in zip(missing, self._read(key, np.asarray(idx)[missing], crops, hi)):
                     out[j] = r
             return out
+        sh = getattr(self.recs.get(g), "x_shift", (0.0, 0.0)) if g in self.recs else (0.0, 0.0)
+        if sh != (0.0, 0.0) and os.environ.get("MYNA_XSHIFT", "1") != "0":
+            res = self._read0(g, idx, crops, hi)
+            out = []
+            for k, (t, c, xs) in zip(idx, res):
+                wk = float(crops[k].shape[1])
+                out.append((t, c, [min(max(x + (sh[0] if j == 0 else sh[1]), 0.0), wk) for j, x in enumerate(xs)]))
+            return out
+        return self._read0(g, idx, crops, hi)
+
+    def _read0(self, g, idx, crops, hi):
         if self.heights[g] == 32:
             return self.recs[g]([crops[k] for k in idx])
+        if getattr(self.recs[g], "narrow", False):   # same columns as the 32-row crop: positions need no mapping
+            h = self.heights[g]
+            return self.recs[g]([hi[k].narrow(crops[k].shape[1]) if hi is not None and hasattr(hi[k], "narrow") else
+                                 cv2.resize(hi[k] if hi is not None else crops[k], (crops[k].shape[1], h), interpolation=cv2.INTER_LINEAR) for k in idx])
         if hi is None:   # callers without hi crops (orientation checks): the crop scaled up
             h = self.heights[g]
             hi = {k: cv2.resize(crops[k], (max(8, round(crops[k].shape[1] * h / 32)), h), interpolation=cv2.INTER_LINEAR) for k in idx}
+        wp = getattr(self, "wpad", None) if (g in WPAD_KEYS and getattr(self, "_wpad_ok", True)) else None
+        if wp is not None:   # 12-21 night: padded strips, positions mapped exactly to the crop's columns
+            tall = g in TALL_KEYS and getattr(self, "_tall_ok", True)
+            pk = {k: (wp[1][k] if tall else wp[0][k]) for k in idx}
+            out = []
+            for k, (t, c, xs) in zip(idx, self.recs[g]([pk[k].get() for k in idx])):
+                out.append((t, c, pk[k].map(xs, crops[k].shape[1])))
+            return out
         src = self.tall if (g in TALL_KEYS and getattr(self, "tall", None) is not None and getattr(self, "_tall_ok", True)) else hi
         hk = {k: (src[k].get() if hasattr(src[k], "get") else src[k]) for k in idx}   # crop.LazyHi / TallHi: cut on first use
         out = []
@@ -360,9 +452,16 @@ class RoutedRecognizer:
         reads taller crops."""
         if not crops:
             return []
+        rin, self.rv2_in = self.rv2_in, None
+        self._rv2p = rin if rin is not None and len(rin["hw"]) == len(crops) else None   # set by pipeline.ocr_segments
+        self.last_rv2 = self._rv2p; self._l2k = set(); self._agree = set()
+        hs0 = (self.hint or {}).get("script")
+        if self.main.lex is not None:   # 12-22: per call; None (no hint) leaves the lexicon exactly as before
+            self.main.lex.only_script = hs0 if hs0 in ("latin", "cyrillic", "greek") else None
         top, second, other = self.route(crops)
         self._wtop = set(np.flatnonzero(top == 2).tolist())
         self._tall_ok = TALL_PAGE <= 0 or (len(top) > 0 and float(np.mean(top == 2)) >= TALL_PAGE)   # a W-script page
+        self._wpad_ok = WPAD_PAGE <= 0 or (len(top) > 0 and float(np.mean(top == 2)) >= WPAD_PAGE)   # 12-21 night: same page test for WPAD
         out: list = [None] * len(crops)
         src: list = [None] * len(crops)
         self._lcs = {}
@@ -374,6 +473,16 @@ class RoutedRecognizer:
             if len(idx):
                 for k, r in zip(idx, self._read(g, idx, crops, hi)):
                     out[k] = r; src[k] = g
+                if g == "L" and L2_CONF > 0 and "L2" in self.recs:
+                    lc = dict(zip(idx.tolist(), getattr(self.recs["L"], "last_cs", None) or [None] * len(idx)))
+                    k2 = [int(k) for k in idx if out[k][1] < L2_CONF]; self._l2k = set(k2)
+                    if k2:
+                        r2 = self._read("L2", np.array(k2), crops, hi); c2 = getattr(self.recs["L2"], "last_cs", None) or [None] * len(k2)
+                        for k, r, cs in zip(k2, r2, c2):
+                            if r[1] > out[k][1] - L2_MARGIN:
+                                out[k] = r; lc[k] = cs
+                    self.recs["L"].last_cs = [lc[int(k)] for k in idx]
+                    self.stats["l2"] = self.stats.get("l2", 0) + len(k2)
                 if g == "L":
                     self._lcs = dict(zip(idx.tolist(), getattr(self.recs["L"], "last_cs", None) or [None] * len(idx)))
                     lp, ls = getattr(self.main, "last_pooled", None), getattr(self.main, "last_stats", None)
@@ -387,20 +496,24 @@ class RoutedRecognizer:
                     if r[1] > out[k][1]:
                         out[k] = r; src[k] = g
             self.stats["second"] += len(idx)
-        if self.main.lex is not None:
+        hs = (self.hint or {}).get("script")
+        hinted = hs in SCRIPT_HINTS   # 12-22: a script hint keeps every line in its group: no group-moving rescue
+        if self.main.lex is not None and not hinted:
             self._recheck_garbage(out, top, other, crops, hi, src)
-        if W_RESCUE:
+        if W_RESCUE and not hinted:
             self._w_rescue(out, src, top, crops, hi)
-        if self.experts:
+        if self.experts and not (hinted and SCRIPT_HINTS[hs][1] is not None):   # a hinted expert is already the reader
             self._experts(out, src, crops, hi)
         self._last_cjk = []
-        if CJK_RESCUE:
+        if CJK_RESCUE and not hinted:
             self._cjk_rescue(out, src, top, crops, hi)
         if self.experts and EXPERT_AFTER_CJK and self._last_cjk:
             # 12-15 24a v3: lines the CJK rescue just moved to C get their expert too, only on a Korean page
             self._experts(out, src, crops, hi, only=set(self._last_cjk), need_ko=True)
         if "H" in self.recs:
             self._hand(out, src, crops, hi)
+        if L2_AFTER > 0 and "L2" in self.recs and (self.hint or {}).get("text_type") != "handwritten":
+            self._third_reader(out, src, crops, hi)
         if self.variant is not None:
             self._variants(out, src)
         if HOMOGLYPH:
@@ -416,9 +529,70 @@ class RoutedRecognizer:
             for k, t2 in zip(ks, fixed):
                 if t2 != out[k][0]:
                     out[k] = (t2, out[k][1], out[k][2])
+        if hs in ("cyrillic", "greek"):   # 12-22: script hint: Latin look-alike letters in L lines become the hinted script
+            for k in range(len(out)):
+                if src[k] == "L" and out[k] is not None and out[k][0]:
+                    t2 = _to_script(out[k][0], hs)
+                    if t2 != out[k][0]:
+                        out[k] = (t2, out[k][1], out[k][2]); self.stats["hint_script"] = self.stats.get("hint_script", 0) + 1
+        self.last_clay = {}
+        if "Clay" in self.recs:
+            ks = [k for k in range(len(out)) if src[k] == "C" and out[k] is not None and out[k][0]]
+            if ks:
+                tmp = [None] * len(out)
+                for k, r in zip(ks, self._read("Clay", np.array(ks), crops, hi)):
+                    tmp[k] = r
+                if self.variant is not None:
+                    self._variants(tmp, src)
+                self.last_clay = {k: tmp[k] for k in ks}
+        if SCRIPTGATE:
+            self._script_gate(out, src, crops, hi)
         self.stats["lines"] += len(crops)
         self.last_src = list(src)
         return out
+
+    def _script_gate(self, out, src, crops, hi):
+        """12-20 plan 1A: a W / C reading in a script family that is (nearly) absent from the rest of the page keeps its
+        reading only with a strict margin: line confidence >= the expert's real-line 5th percentile AND stroke-width
+        regularity (CV <= the expert's real-line 95th percentile); otherwise the line is read by L instead.  Page support
+        = confidence-weighted letter share of the family on the page's OTHER lines, with a Dirichlet floor."""
+        fams = [None] * len(out); let = [0] * len(out); cnt = {}
+        for k, o in enumerate(out):
+            if o is None or not o[0]:
+                continue
+            c = {}
+            for ch in o[0]:
+                f = _sg_family(ch)
+                if f:
+                    c[f] = c.get(f, 0) + 1
+            if c:
+                f = max(c, key=c.get); fams[k] = f; let[k] = c[f] * (2 if f == "CJK" else 1)   # a Han character ~ half a word: 4+ Han characters exempt
+                if float(o[1]) < _SG_THR.get(_SG_EXPERT.get(f), _SG_THR["ALL"])[0] and f not in _SG_LATIN:
+                    continue   # support comes only from confident readings (junk lines must not vouch for each other)
+                for g, v in c.items():
+                    cnt[g] = cnt.get(g, 0.0) + v * float(o[1])
+        tot = sum(cnt.values())
+        redo = []
+        for k, f in enumerate(fams):
+            if f is None or f in _SG_LATIN or src[k] not in ("W", "C") or let[k] >= SG_MINLET:
+                continue   # a real line of a page's only Arabic / Chinese tagline is long; junk read in pictures is 1-6 letters
+            own = (sum(1.0 for ch in out[k][0] if _sg_family(ch) == f) * float(out[k][1])
+                   if float(out[k][1]) >= _SG_THR.get(_SG_EXPERT.get(f), _SG_THR["ALL"])[0] else 0.0)
+            share = (cnt.get(f, 0.0) - own + SG_ALPHA) / max(tot - own + SG_ALPHA * len(cnt or {0: 0}), 1e-6)
+            if share >= SG_SHARE:
+                continue
+            ex = _SG_EXPERT.get(f)
+            cmin, cvmax = _SG_THR.get(ex, _SG_THR["ALL"])
+            crop = hi[k] if hi is not None and k < len(hi) and hi[k] is not None else crops[k]
+            if hasattr(crop, "get"):
+                crop = crop.get()
+            if float(out[k][1]) >= cmin and _stroke_cv(crop) <= cvmax:
+                continue
+            redo.append(k)
+        if redo:
+            for k, r in zip(redo, self._read("L", np.array(redo), crops, hi)):
+                out[k] = r; src[k] = "L"
+            self.stats["scriptgate"] = self.stats.get("scriptgate", 0) + len(redo)
 
     def _w_rescue(self, out, src, top, crops, hi):
         """Low-confidence L lines on a mostly-W page, with some router probability of W: read again by W."""
@@ -464,10 +638,75 @@ class RoutedRecognizer:
         z = (h @ g["2_weight"].T + g["2_bias"])[:, 0]
         return dict(zip(ks, (1.0 / (1.0 + np.exp(-z))).tolist()))
 
+    def _odd_word(self, text):
+        """The line holds a lower-case word of 3+ letters that is not in the lexicon."""
+        return self.main.lex is not None and any(len(w) >= 3 and w.islower() and w not in self.main.lex.set for w in _words(text))
+
+    def _third_reader(self, out, src, crops, hi):
+        """12-23: a Latin line that neither the 32-row L nor H reads with confidence is read again from its 48-row crop;
+        the more confident reading stands."""
+        ks = [k for k in range(len(out)) if out[k] is not None and src[k] in ("L", "H") and out[k][0].strip() and not (k in self._agree and out[k][1] >= L2_AGREE)
+              and (out[k][1] < L2_AFTER or (out[k][1] < L2_OOV and self._odd_word(out[k][0])))]
+        if not ks:
+            return
+        for k, r in zip(ks, self._read("L2", np.array(ks), crops, hi)):
+            c = r[1]
+            if L2_OMIT:   # a line's confidence is a mean over what was read: leaving a word out must not raise it
+                n0, n1 = (sum(not ch.isspace() for ch in t) for t in (out[k][0], r[0]))
+                c *= min(1.0, n1 / max(n0, 1))
+            if c > out[k][1] - L2_MARGIN and r[0].strip():
+                old = out[k]; self.last_alt.setdefault(k, old); src[k] = "L"
+                out[k] = (r[0], 0.5 * (r[1] + old[1]), *r[2:]) if L2_BLEND and r[0] != old[0] else r
+        self.stats["l2"] = self.stats.get("l2", 0) + len(ks)
+
     def _hand(self, out, src, crops, hi):
         """Low-confidence L lines read again by the handwriting reader; its reading wins when more confident."""
-        ks = [k for k in range(len(out)) if src[k] == "L" and out[k] is not None and out[k][1] < HW_CONF
-              and sum(ch.isalnum() for ch in out[k][0]) >= 2]
+        h = self.hint or {}
+        tt = h.get("text_type") or "auto"
+        if tt == "printed" or h.get("script") not in (None, "auto", "latin"):   # 12-22: H reads Latin handwriting only
+            return
+        if tt == "handwritten":   # 12-22: the caller says handwriting: H reads the lines and its reading is kept
+            # every line with script="latin"; with auto, every line except those read as CJK / W-script text (H is Latin
+            # only) - an L reading that is short, empty or looks Cyrillic is no reason to skip a handwritten line
+            ks = [k for k in range(len(out)) if out[k] is not None and (h.get("script") == "latin" or src[k] == "L"
+                  or not _non_latin_text(out[k][0]))]
+            if ks:
+                for k, r in zip(ks, self._read("H", np.array(ks), crops, hi)):
+                    if r[0].strip():
+                        self.last_alt[k] = out[k]; out[k] = r; src[k] = "H"; self.stats["hw"] += 1
+                self.stats["hw_read"] += len(ks)
+            return
+        hw_conf = HW_CONF
+        if HWPAGE:   # 12-20: a printed page (>= 80 % of its L lines at conf >= .95; handwriting: median L conf .845) needs H only below .97
+            lc = [out[k][1] for k in range(len(out)) if src[k] == "L" and out[k] is not None]
+            if lc and sum(c >= HWPAGE_PRINT for c in lc) >= 0.8 * len(lc):
+                hw_conf = HWPAGE_CONF
+        ks = [k for k in range(len(out)) if src[k] == "L" and out[k] is not None and out[k][1] < hw_conf
+              and sum(ch.isalnum() for ch in out[k][0]) >= 2 and not ((HWPAGE or HW_CYRGREK) and _cyr_grek(out[k][0]))]
+        if L2_HSKIP > 0 and self._l2k:
+            ks = [k for k in ks if not (k in self._l2k and out[k][1] >= L2_HSKIP)]
+        if RV2_HW > 0 and self._rv2p is not None:   # 12-22: only lines route_v2 calls handwritten go to H
+            ph = self._rv2p["hw"]
+            self.stats["rv2_hw_in"] = self.stats.get("rv2_hw_in", 0) + len(ks)
+            ks = [k for k in ks if ph[k] >= RV2_HW or out[k][1] < RV2_HW_LOW]   # a mangled print line keeps its second reader
+            self.stats["rv2_hw_pass"] = self.stats.get("rv2_hw_pass", 0) + len(ks)
+        if HWGATE2 and getattr(self, "hwg", None) is not None and ks:   # 12-20 plan 1C: only lines the gate calls handwritten
+            from .hwgate import batch_input, windows
+            wins, own = [], []
+            for j, k in enumerate(ks):
+                for w in windows(crops[k]):
+                    wins.append(w); own.append(j)
+            x, wd, f = batch_input(wins)
+            pw = 1.0 / (1.0 + np.exp(-self.hwg.run(None, {"x": x, "widths": wd, "feats": f})[0]))
+            pr = np.zeros(len(ks), np.float32); np.maximum.at(pr, np.array(own), pw.astype(np.float32))   # max over windows
+            n_l = sum(1 for g in src if g == "L")
+            hw_page = float(pr.mean()) >= 0.5 and len(ks) >= 0.5 * max(n_l, 1)   # 12-20 review: the page, not 3 logo lines
+            tau = self.hwg_tau * (0.5 if hw_page else 1.0)   # a handwritten page: its lines need less
+            self.stats["hwg_in"] = self.stats.get("hwg_in", 0) + len(ks)
+            ks = [k for k, q in zip(ks, pr.tolist()) if q >= tau]
+            self.stats["hwg_pass"] = self.stats.get("hwg_pass", 0) + len(ks)
+            if not ks:
+                return
         gain = {}
         P = self._gate_p() if getattr(self, "gate", None) is not None else {}
         self.last_hwp = float(np.mean(list(P.values()))) if P else None
@@ -496,6 +735,7 @@ class RoutedRecognizer:
             self.recs["H"].next_style = [sty[k] for k in ks]
         rH = self._read("H", np.array(ks), crops, hi)
         before = {k: out[k] for k in ks}
+        self._agree = {k for k, r in zip(ks, rH) if r[0] == out[k][0]}
         hcs = getattr(self.recs["H"], "last_cs", None) or [None] * len(ks)
         acc = lambda t: sorted(c for c in t if c.isalpha() and not c.isascii())
         for k, r, ch in zip(ks, rH, hcs):
@@ -731,3 +971,98 @@ def _lex_harm(lt: str, ht: str, vocab) -> int:
             elif inlex(b) and alpha3(a) and not inlex(a):
                 help_ += 1
     return harm - help_
+
+
+# 12-20 plan 1A (SCRIPTGATE): thresholds calibrated on REAL validation lines with the shipped readers (scratchpad
+# p1a/calib.py; 5th percentile line confidence, 95th percentile stroke-width CV), not on benchmark pages
+SCRIPTGATE = os.environ.get("MYNA_SCRIPTGATE", "1") == "1"
+HWGATE2 = os.environ.get("MYNA_HWGATE2", "0") == "1"   # 12-20 plan 1C (needs hwgate.onnx + meta_hwgate.json in the models)
+SG_SHARE = float(os.environ.get("MYNA_SG_SHARE", "0.03"))   # family share of the page's other letters below this = absent
+SG_ALPHA = 0.1                                              # Dirichlet floor (letters)
+SG_MINLET = int(os.environ.get("MYNA_SG_MINLET", "8"))      # lines with this many letters of their script are never gated
+_SG_THR = {"W_wina": (0.839, 0.387), "W_winb": (0.843, 0.398), "W_woth": (0.840, 0.361), "W_wsea": (0.751, 0.367),
+           "C": (0.747, 0.386), "ALL": (0.821, 0.369)}
+_SG_EXPERT = {**{f: "W_wina" for f in ("DEVANAGARI", "BENGALI", "GUJARATI", "ORIYA", "GURMUKHI")},
+              **{f: "W_winb" for f in ("TAMIL", "TELUGU", "KANNADA", "MALAYALAM", "SINHALA")},
+              **{f: "W_woth" for f in ("ARABIC", "HEBREW", "ETHIOPIC", "ARMENIAN", "GEORGIAN")},
+              **{f: "W_wsea" for f in ("THAI", "LAO", "KHMER", "MYANMAR")}, "CJK": "C"}
+_SG_LATIN = ("LATIN", "GREEK", "CYRILLIC")
+
+
+def _sg_family(ch):
+    if not ch.isalpha():
+        return None
+    import unicodedata
+    try:
+        f = unicodedata.name(ch).split()[0]
+    except ValueError:
+        return None
+    return "CJK" if f in ("CJK", "HIRAGANA", "KATAKANA", "HANGUL") else f
+
+
+def _stroke_cv(a) -> float:
+    """Stroke-width coefficient of variation of a line crop (ink high), resized to 48 rows (as calibrated)."""
+    import cv2
+    a = np.asarray(a, np.float32)
+    if a.ndim != 2 or a.size == 0:
+        return 0.0
+    if a.max() > 1.5:
+        a = a / 255.0
+    h, w = a.shape
+    if h != 48:
+        a = cv2.resize(np.clip(a, 0, 1), (max(1, round(w * 48 / h)), 48), interpolation=cv2.INTER_LINEAR)
+    b = (a > 0.5).astype(np.uint8)
+    if int(b.sum()) < 20:
+        return 9.0   # (almost) no ink: irregular by definition
+    dt = cv2.distanceTransform(b, cv2.DIST_L2, cv2.DIST_MASK_PRECISE)
+    ridge = (b > 0) & (dt >= cv2.dilate(dt, np.ones((3, 3), np.uint8)))
+    sw = 2 * dt[ridge]
+    return float(sw.std() / max(sw.mean(), 1e-6))
+
+
+HWPAGE = os.environ.get("MYNA_HWPAGE", "1") == "1"   # 12-20: page-level H trigger + Cyrillic / Greek lines never sent to H
+HW_CYRGREK = os.environ.get("MYNA_HW_CYRGREK", "1") == "1"   # 12-21 night: Cyrillic / Greek lines never sent to H, without HWPAGE's page trigger
+HWPAGE_CONF = float(os.environ.get("MYNA_HWPAGE_CONF", "0.97"))
+HWPAGE_PRINT = float(os.environ.get("MYNA_HWPAGE_PRINT", "0.95"))   # line conf that counts as printed for the page test
+
+
+_LOOK = {"cyrillic": dict(zip("ABCEHKMOPTXYaceopxy", "АВСЕНКМОРТХУасеорху")),
+         "greek": dict(zip("ABEHIKMNOPTXYZov", "ΑΒΕΗΙΚΜΝΟΡΤΧΥΖον"))}
+
+
+def _to_script(t: str, script: str) -> str:
+    """12-22 (convert(script="cyrillic" / "greek")): in each word that has a letter of the script, or whose letters are all
+    Latin look-alikes in a line that is mostly that script, the Latin look-alikes become the script's letters
+    ("ООO" -> "ООО", "P" -> "Р" in a Cyrillic line).  Same length, so character positions stay aligned.  A word with
+    any other Latin letter (a brand, a code) is kept."""
+    import re
+    look = _LOOK[script]
+    lo, hi = (0x400, 0x52F) if script == "cyrillic" else (0x370, 0x3FF)
+    let = [c for c in t if c.isalpha()]
+    mostly = sum(lo <= ord(c) <= hi for c in let) >= 0.5 * max(len(let), 1)
+
+    def fix(m):
+        w = m.group(0)
+        lat = [c for c in w if c.isascii() and c.isalpha()]
+        if not lat or any(c not in look for c in lat) or any(c.isdigit() for c in w):   # codes (A2A, 1.0L) stay Latin
+            return w
+        if any(lo <= ord(c) <= hi for c in w) or mostly:
+            return "".join(look.get(c, c) for c in w)
+        return w
+    return re.sub(r"\w+", fix, t)
+
+
+def _non_latin_text(t: str) -> bool:
+    """12-22: a reading with letters of a CJK / Hangul / W-expert script (H cannot read it)."""
+    return any(any(a <= ord(ch) <= b for g in EXPERTS.values() for rs in g.values() for a, b in rs) or 0x3040 <= ord(ch) <= 0x30FF
+               for ch in t if ch.isalpha())
+
+
+def _cyr_grek(t: str) -> bool:
+    """>= half of the line's letters Cyrillic / Greek (H was trained on Latin handwriting)."""
+    import unicodedata
+    let = [ch for ch in t if ch.isalpha()]
+    if not let:
+        return False
+    n = sum(1 for ch in let if unicodedata.name(ch, "").startswith(("CYRILLIC", "GREEK")))
+    return n >= 0.5 * len(let)

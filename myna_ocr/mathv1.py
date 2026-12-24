@@ -68,6 +68,8 @@ def math_content(latex: str) -> bool:
     if _STRONG.search(latex):
         return True
     s = latex
+    if LETTERRUNS:   # 12-22: a word spelt one wrapped letter at a time ({\\mathrm{a}}{\\mathrm{m}}...) is a word: join the letters
+        s = re.sub(r"\{?\\math(?:rm|it|sf|bf|tt)\s*\{([A-Za-z])\}\}?", r"\1", s)
     for _ in range(3):
         s = _WRAP.sub(r" \2 ", s)
     s = re.sub(r"[_^]\s*\{[^{}]*\}", " ^ ", s)
@@ -82,6 +84,7 @@ def math_content(latex: str) -> bool:
     return L > 0 and sum(len(r) for r in runs if len(r) >= 2) < 0.7 * L
 
 
+LETTERRUNS = os.environ.get("MYNA_MATHV1_LETTERRUNS", "1") == "1"   # 12-22: see math_content
 SYNTAX = os.environ.get("MYNA_MATHV1_SYNTAX", "1") == "1"      # 12-14 Q5: { } / \\left \\right / \\begin \\end kept balanced while decoding
 LOOPSTOP = os.environ.get("MYNA_MATHV1_LOOPSTOP", "0") == "1"  # 12-14 Q5: stop a repetition loop early (it is never trusted anyway)
 MAXW = int(os.environ.get("MYNA_MATHV1_MAXW", "768"))           # 12-14 Q5: widest reader input (trained at 768)
@@ -104,6 +107,127 @@ def bg_norm(gray):
     k = max(7, (min(gray.shape) // 3) | 1)
     paper = cv2.morphologyEx(gray, cv2.MORPH_CLOSE, cv2.getStructuringElement(cv2.MORPH_RECT, (k, k)))
     return np.clip(gray.astype(np.float32) * 255.0 / np.maximum(paper.astype(np.float32), 1.0), 0, 255).astype(np.uint8)
+
+
+def _clear_col(ink, x, y0, y1, h, reach):
+    """The ink-free column (a gap >= .1 h) nearest to x within +- reach, else x."""
+    a, b = max(0, int(y0)), min(ink.shape[0], int(math.ceil(y1)) + 1)
+    g = max(2, int(round(0.1 * h))); r = int(math.ceil(reach)); c0 = max(0, int(x) - r - g); c1 = min(ink.shape[1], int(x) + r + g + 1)
+    if b <= a or c1 - c0 < g:
+        return x
+    clear = ink[a:b, c0:c1].max(0) < 0.3
+    run = np.convolve(clear.astype(np.int32), np.ones(g, np.int32), "same") >= g
+    k = np.nonzero(run)[0]
+    if not len(k):
+        return x
+    k = k + c0; k = k[np.abs(k - x) <= reach]
+    return float(k[np.argmin(np.abs(k - x))]) if len(k) else x
+
+
+def join_parts(B, mask, gap=3):
+    """12-24: a wide displayed formula gives two or three part boxes that overlap on the same rows: one formula, their hull,
+    when the mask runs through it (at most `gap` cells in a row not formula: two formulas side by side stay two)."""
+    def through(x0, y0, x1, y1):
+        h = y1 - y0; r0 = min(mask.shape[1] - 1, max(0, int((y0 + 0.3 * h) // 8))); r1 = max(r0 + 1, min(mask.shape[1], int((y1 - 0.3 * h) // 8) + 1)); n = 0
+        for v in mask[0, r0:r1, max(0, int(x0 // 8) + 1):int(x1 // 8)].max(0):
+            n = 0 if v > 0.5 else n + 1
+            if n > gap:
+                return False
+        return True
+
+    D = [list(z) for z in B if int(z[5]) == 0]; k = True
+    while k:
+        k = False
+        for i in range(len(D)):
+            for j in range(i + 1, len(D)):
+                a, b = D[i], D[j]
+                if min(a[3], b[3]) - max(a[1], b[1]) > 0.6 * max(a[3] - a[1], b[3] - b[1]) and min(a[2], b[2]) - max(a[0], b[0]) > 0.2 * min(a[2] - a[0], b[2] - b[0]) \
+                        and through(min(a[0], b[0]), min(a[1], b[1]), max(a[2], b[2]), max(a[3], b[3])):
+                    D[i] = [min(a[0], b[0]), min(a[1], b[1]), max(a[2], b[2]), max(a[3], b[3]), max(a[4], b[4]), 0]; del D[j]; k = True
+                    break
+            if k:
+                break
+    return [z for z in B if int(z[5]) != 0] + D
+
+
+def grow_ends(B, mask, ink, on=0.5):
+    """12-23: an inline box never shrinks.  Its ends move out to the mask run around it (when there is a mask; at most to the next
+    box on its line), then out of any symbol they cut: to the first ink-free column within .6 h.  A box inside another is dropped."""
+    out = []; B = join_parts(B, mask) if GROW_DISP and mask is not None else B
+    for z in B:
+        if int(z[5]) != 1 and not GROW_DISP:
+            out.append(z); continue
+        x0, y0, x1, y1, sc, c = z; h = max(y1 - y0, 4.0); inl = [q for q in B if int(q[5]) == int(c)]
+        mates = [q for q in inl if q is not z and min(y1, q[3]) - max(y0, q[1]) > 0.4 * min(h, q[3] - q[1])]
+        lo = max([q[2] for q in mates if (q[0] + q[2]) / 2 < (x0 + x1) / 2] + [0.0]); hi = min([q[0] for q in mates if (q[0] + q[2]) / 2 > (x0 + x1) / 2] + [float(ink.shape[1])])
+        if mask is not None:
+            r0 = min(mask.shape[1] - 1, max(0, int((y0 + 0.3 * h) // 8))); r1 = min(mask.shape[1], int((y1 - 0.3 * h) // 8) + 1); p = mask[int(c), r0:max(r1, r0 + 1)].max(0)
+            l, e = min(len(p) - 1, max(0, int(x0 // 8))), min(len(p) - 1, max(0, int(x1 // 8)))
+            if p[l] > on:
+                while l > 0 and p[l - 1] > on:
+                    l -= 1
+                x0 = min(x0, max(lo, l * 8.0))
+            if p[e] > on:
+                while e < len(p) - 1 and p[e + 1] > on:
+                    e += 1
+                x1 = max(x1, min(hi, (e + 1) * 8.0))
+        a, b = max(0, int(y0)), min(ink.shape[0], int(math.ceil(y1)) + 1); r = int(0.6 * (h if int(c) == 1 else min(h, max(ink.shape) / 50)))
+        if b > a:
+            col = ink[a:b].max(0) > 0.3
+            i = min(len(col) - 1, max(0, int(x0))); k = 0
+            while k < r and i - k > 0 and col[i - k]:
+                k += 1
+            if 0 < k < r:
+                x0 = min(x0, float(i - k))
+            i = min(len(col) - 1, max(0, int(x1))); k = 0
+            while k < r and i + k < len(col) - 1 and col[i + k]:
+                k += 1
+            if 0 < k < r:
+                x1 = max(x1, float(i + k + 1))
+        out.append([x0, y0, x1, y1, sc, c])
+    return out
+
+
+GROW_DISP = os.environ.get("MYNA_GROW_DISP", "1") == "1"   # 12-24: displayed formulas too: their width is learnt at the centre cell, which cannot see the ends of a wide one; the mask can
+GROW = os.environ.get("MYNA_GROW", "sm")   # 12-23: "s" = out of cut symbols, "sm" = first out to the mask run
+
+
+def mask_ends(B, mask, ink, classes="1", on=0.5):
+    """12-23: the left and right end of a formula from the mask head (share of each stride-8 cell inside a formula) instead of the
+    width regressed at its centre: the run of formula cells on the box's middle rows, its end cells counted by their share, each
+    end moved to the nearest ink-free column so no symbol is cut.  Boxes that end up on the same run are one formula."""
+    out = []
+    for z in sorted(B, key=lambda z: -z[4]):
+        x0, y0, x1, y1, sc, c = z
+        if str(int(c)) not in classes:
+            out.append(z); continue
+        h = max(y1 - y0, 4.0)
+        r0 = max(0, int((y0 + 0.3 * h) // 8)); r1 = min(mask.shape[1], int((y1 - 0.3 * h) // 8) + 1)
+        p = mask[int(c), r0:max(r1, r0 + 1)].max(0) if r0 < mask.shape[1] else None
+        if p is None:
+            out.append(z); continue
+        i0, i1 = max(0, int(x0 // 8)), min(len(p) - 1, int(x1 // 8))
+        k = [i for i in range(i0, i1 + 1) if p[i] > on] if x1 - x0 >= MASK_MINASP * h else []   # a short box's own width is good
+        if k:
+            m = int((x0 + x1) / 16); l = e = min(k, key=lambda i: abs(i - m))
+            while l > 0 and p[l - 1] > on:
+                l -= 1
+            while e < len(p) - 1 and p[e + 1] > on:
+                e += 1
+            nx0 = l * 8.0 + (0.0 if p[l] > 0.9 else (1 - float(p[l])) * 8) - (float(p[l - 1]) * 8 if l else 0.0)
+            nx1 = (e + 1) * 8.0 - (0.0 if p[e] > 0.9 else (1 - float(p[e])) * 8) + (float(p[e + 1]) * 8 if e < len(p) - 1 else 0.0)
+            if nx1 - nx0 >= 4:
+                x0, x1 = nx0, nx1
+        x0, x1 = _clear_col(ink, x0, y0, y1, h, 0.4 * h), _clear_col(ink, x1, y0, y1, h, 0.4 * h)
+        if any(q[5] == c and min(x1, q[2]) - max(x0, q[0]) > 0.5 * min(x1 - x0, q[2] - q[0])
+               and min(y1, q[3]) - max(y0, q[1]) > 0.5 * min(y1 - y0, q[3] - q[1]) for q in out):
+            continue
+        out.append([x0, y0, x1, y1, sc, c])
+    return out
+
+
+MASK_MINASP = float(os.environ.get("MYNA_MASK_MINASP", "0"))   # mask ends only for boxes at least this many heights wide
+MASK_ENDS = os.environ.get("MYNA_MASK_ENDS", "1")   # 12-23: classes whose ends come from the mask head ("": none, "1" inline, "01" both)
 
 
 class MathV1:
@@ -129,9 +253,14 @@ class MathV1:
         g2 = np.asarray(Image.fromarray(gray).resize((max(1, round(W0 * s)), max(1, round(H0 * s))), Image.BILINEAR), np.float32)
         H, W = math.ceil(g2.shape[0] / 32) * 32, math.ceil(g2.shape[1] / 32) * 32
         x = np.zeros((1, 1, H, W), np.float32); x[0, 0, :g2.shape[0], :g2.shape[1]] = 1 - g2 / 255
-        hl, bx = self.det.run(None, {"x": x})
-        heat = 1 / (1 + np.exp(-hl[0]))
-        return [[z[0] / s, z[1] / s, z[2] / s, z[3] / s, z[4], z[5]] for z in decode(heat, bx[0], thr, 8, nms)]
+        o = self.det.run(None, {"x": x}); hl, bx = o[0], o[1]
+        heat = 1 / (1 + np.exp(-hl[0])); B = decode(heat, bx[0], thr, 8, nms)
+        if GROW:
+            B = grow_ends(B, 1 / (1 + np.exp(-o[2][0])) if len(o) > 2 and "m" in GROW else None, x[0, 0])
+        elif len(o) > 2 and MASK_ENDS:
+            B = mask_ends(B, 1 / (1 + np.exp(-o[2][0])), x[0, 0], MASK_ENDS)
+            return [[z[0] / s, z[1] / s, z[2] / s, z[3] / s, z[4], z[5]] for z in B]
+        return [[z[0] / s, z[1] / s, z[2] / s, z[3] / s, z[4], z[5]] for z in B]
 
     @staticmethod
     def to_input(ink):

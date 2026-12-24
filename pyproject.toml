@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "myna-ocr"
-version = "1.0.0"
+version = "1.1.0"
 description = "Compact, CPU-first document OCR: text layer + OCR, layout, tables and math, every model under 1M parameters"
 readme = "README.md"
 requires-python = ">=3.10"

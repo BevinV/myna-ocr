@@ -31,6 +31,11 @@ def hyphen_join(a: str, b: str):
     kept, no space); 'drop' -> a word broken at the line end (join without the hyphen); None -> no evidence either way.
     A single letter, digits or an acronym before the hyphen, or an upper-case continuation, is a compound (N-fertilization,
     4-N, TREC-8, Stroh- / Heu-); else the lexicon decides: the joined word known -> drop, both halves known -> keep."""
+    if HYPH2:   # 12-20 PB2: 1991-|0111, 4-11-|2025, defesa-civil-|contabiliza: identifiers, dates, compound chains, URLs
+        tok = a.rstrip("-\u00ad").rsplit(None, 1)[-1] if a.rstrip("-\u00ad").split() else ""
+        if (a.rstrip("-\u00ad")[-1:].isdigit() or b[:1].isdigit()
+                or ("-" in tok and len(tok) >= 3) or "/" in tok or "www." in tok.lower()):
+            return "keep"
     ma, mb = _LAST.search(a), _FIRST.match(b)
     if not ma or not mb:
         return None
@@ -45,6 +50,30 @@ def hyphen_join(a: str, b: str):
     return None
 
 
+HYPH2 = _os.environ.get("MYNA_HYPH2", "1") == "1"   # 12-20 PB2: keep line-break hyphens at digits / in compound chains / URLs
+FIGALT = _os.environ.get("MYNA_FIGALT", "0") == "1"   # 12-20 PB2: a text block lying inside a figure box (chart ticks, legends, photo
+# lettering) is the picture's content: written as <img alt="..."> (PB2 reads alt text as free unless it repeats page text)
+
+
+def _in_figure(page: Page) -> set:
+    """Indices of non-table blocks with >= 70 % of their area inside a figure block's box."""
+    figs = [bl.box for bl in page.blocks if bl.label == "figure"]
+    out = set()
+    if not figs:
+        return out
+    for k, bl in enumerate(page.blocks):
+        if bl.label in ("figure", "table") or not bl.segs:
+            continue
+        b = bl.box; a = float(b[2] - b[0]) * float(b[3] - b[1])
+        if a <= 0:
+            continue
+        for g in figs:
+            ix = max(0.0, min(float(b[2]), float(g[2])) - max(float(b[0]), float(g[0])))
+            iy = max(0.0, min(float(b[3]), float(g[3])) - max(float(b[1]), float(g[1])))
+            if ix * iy >= 0.7 * a:
+                out.add(k)
+                break
+    return out
 TXTFIX = _os.environ.get("MYNA_TXTFIX", "1") == "1"   # 12-17: digit-hyphen compounds + URLs at line breaks; junk Han runs
 _URL_TAIL = __import__("re").compile(r"(?:https?://|www\.)\S*$")
 _URL_CONT = __import__("re").compile(r"^[A-Za-z0-9/._%~#?=&+-]+(?:\s|$)")
@@ -89,15 +118,40 @@ def block_text(page: Page, ids: list[int]) -> str:
     return out.replace("\u00ad", "-")
 
 
+CROSS_URL = _os.environ.get("MYNA_CROSS_URL", "1") == "1"   # an address or a number range cut by a block break goes on in the next block
+
+
+def _runs_on(page: Page, i: int, j: int, a: str, b: str):
+    """Block i ends inside an address ('https://site.org/wp-', or the next line starts with '/', '-', '_') or a number range
+    ('1993-' | '1994'), and block j is the line right below it: the characters of b that belong to a, else 0."""
+    first = b.split(None, 1)[0]
+    if _URL_TAIL.search(a) and _URL_CONT.match(b):
+        if not (a[-1] in "-/_=&?%" or first[0] in "/-_=&?%"):
+            return 0
+    elif not (len(a) > 2 and a[-1] in "-\u2013" and a[-2].isdigit() and first[0].isdigit()):
+        return 0
+    p, q = page.segs[page.blocks[i].segs[-1]], page.segs[page.blocks[j].segs[0]]
+    h = max(float(p.box[3] - p.box[1]), 1.0)
+    below = -0.3 * h <= float(q.box[1] - p.box[3]) <= 1.2 * h and float(q.box[0]) < float(p.box[2]) and float(q.box[2]) > float(p.box[0])
+    return len(first) if below else 0
+
+
 def _cross_block(page: Page) -> dict:
     """12-04: a paragraph broken across blocks (a column / page-region break) with a hyphenated word at the break
     ('certifi-' | 'cates ...'): the word is rejoined in the first block.  -> {block index: text} overrides."""
     texts = {}
-    order = [k for k, bl in enumerate(page.blocks) if bl.label == "text"]
+    order = [k for k, bl in enumerate(page.blocks) if bl.label == "text" or (CROSS_URL and bl.label in ("list", "heading") and bl.segs)]
     for i, j in zip(order, order[1:]):
         if j != i + 1:
             continue
         a = texts.get(i, block_text(page, page.blocks[i].segs)); b = texts.get(j, block_text(page, page.blocks[j].segs))
+        if CROSS_URL and a and b:
+            n = _runs_on(page, i, j, a, b)
+            if n:
+                texts[i], texts[j] = a + b[:n], b[n:].lstrip()
+                continue
+        if page.blocks[i].label != "text" or page.blocks[j].label != "text":
+            continue
         if not a or not b or not (a.endswith("-") and len(a) > 1 and a[-2].isalpha()) or not b[:1].islower():
             continue
         m = _FIRST.match(b)
@@ -148,24 +202,37 @@ def page_html(page: Page) -> str:
     in_list = False
     over = _cross_block(page) if CROSS_BLOCK else {}
     lv = _heading_levels(page) if HEAD_LEVELS else {}
+    infig = _in_figure(page) if FIGALT else set()
     for k, bl in enumerate(page.blocks):
-        if bl.label == "list" and OL_ITEMS and _OL_MARK.match(block_text(page, bl.segs)):
+        if k in infig:
+            t = block_text(page, bl.segs)
+            if t:
+                if in_list:
+                    parts.append("</ul>")
+                    in_list = False
+                parts.append(f'<img alt="{_h.escape(t, quote=True)}">')
+            continue
+        if bl.label == "list" and k in over and not over[k]:
+            continue
+        if bl.label == "list" and OL_ITEMS and _OL_MARK.match(over[k] if k in over else block_text(page, bl.segs)):
             if in_list:
                 parts.append("</ul>")
                 in_list = False
-            parts.append(f"<p>{_h.escape(block_text(page, bl.segs))}</p>")   # "1. ..." / "a) ...": its own marker
+            parts.append(f"<p>{_h.escape(over[k] if k in over else block_text(page, bl.segs))}</p>")   # "1. ..." / "a) ...": its own marker
             continue
         if bl.label == "list":
             if not in_list:
                 parts.append("<ul>")
                 in_list = True
-            parts.append(f"<li>{_h.escape(block_text(page, bl.segs))}</li>")
+            parts.append(f"<li>{_h.escape(over[k] if k in over else block_text(page, bl.segs))}</li>")
             continue
         if in_list:
             parts.append("</ul>")
             in_list = False
-        if bl.label == "table" and bl.html:
+        if bl.label in ("table", "code", "figure") and bl.html:   # 12-20 plan 1D: a code block's <pre> keeps its indentation; 12-21: a chart figure's data table
             parts.append(bl.html)
+            continue
+        if bl.label == "page_furniture" and bl.html == "":   # 12-20 plan 1D: margin line numbers (layout only)
             continue
         t = over[k] if k in over else block_text(page, bl.segs)
         if not t:

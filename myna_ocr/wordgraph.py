@@ -82,16 +82,29 @@ def _shape_id(t: str) -> int:
     return v
 
 
+WGMARKS = os.environ.get("MYNA_WGMARKS", "1") == "1"   # 12-20 WG v2: combining marks (Indic matras, Thai / Khmer signs) are letters
+
+
+@functools.lru_cache(maxsize=65536)   # 12-21 speed: one Unicode lookup per distinct character
+def _isletter(c: str) -> bool:
+    if c.isalpha():
+        return True
+    if WGMARKS:
+        import unicodedata
+        return unicodedata.category(c)[0] == "M"
+    return False
+
+
 def _word_feats(t: str) -> list[float]:
     n = max(len(t), 1)
-    letters = [c for c in t if c.isalpha()]
+    letters = [c for c in t if _isletter(c)]
     nl = max(len(letters), 1)
     return [
         math.log1p(len(t)) / 3.0,
         sum(c.isdigit() for c in t) / n,
         len(letters) / n,
         sum(c.isupper() for c in letters) / nl,
-        sum((not c.isalnum()) for c in t) / n,
+        sum((not c.isalnum() and not _isletter(c)) for c in t) / n,
         float(len(t) == 1 and t in _BULLET),
         float(bool(_ENUM.match(t))),
         float(t.endswith(".")),
@@ -109,7 +122,7 @@ def _word_feats(t: str) -> list[float]:
 # ---------------------------------------------------------------------------
 
 
-def prepare(words: list[dict], W: float, H: float, rules=None):
+def prepare(words: list[dict], W: float, H: float, rules=None, k_next: int = 0):
     """words: dicts with box [4] (page px), text, size, bold, q, ocr, line (text line id), seg
     (segment id), pos (index within its segment), nseg (words in its segment).
     rules: None (no ruling-line information: those inputs stay 0) or (hr [M, 4], vr [M, 4]) page px.
@@ -131,7 +144,7 @@ def prepare(words: list[dict], W: float, H: float, rules=None):
     u = b / med
     f = np.zeros((n, N_FEAT), np.float32)
     if n == 0:
-        return f, np.zeros(0, np.int64), np.zeros((0, K), np.int64), np.zeros((0, K), bool), np.zeros((0, K, N_EDGE), np.float32)
+        return f, np.zeros(0, np.int64), np.zeros((0, K + k_next), np.int64), np.zeros((0, K + k_next), bool), np.zeros((0, K + k_next, N_EDGE), np.float32)
     f[:, 0] = b[:, 0] / W
     f[:, 1] = b[:, 1] / H
     f[:, 2] = b[:, 2] / W
@@ -187,6 +200,8 @@ def prepare(words: list[dict], W: float, H: float, rules=None):
     f[:, 43] = [math.log1p(len(segs_per_line[li])) / 2.0 for li in linel]
     ids = np.array([_shape_id(t) for t in texts], np.int64)
     nb, nbm, kind = neighbours(u)
+    if k_next:
+        nb, nbm, kind = _next_line(u, nb, nbm, kind, k_next)
     ef = edge_features(u, nb, nbm, kind, line, seg, size / msz, f[:, 10], b)
     if rules is not None:
         hr = np.asarray(rules[0], np.float32).reshape(-1, 4) / med
@@ -370,10 +385,36 @@ def _neighbours_np(u: np.ndarray):
     return nb, nbm, kind
 
 
+def _next_line(u: np.ndarray, nb: np.ndarray, nbm: np.ndarray, kind: np.ndarray, k_next: int):
+    """12-23 im11: + the nearest words of the next text line down, k_next / 2 to the left and to the right (kind flags all 0,
+    words that already are neighbours left out): a centred spanning heading reaches the outer columns it covers."""
+    n, k0 = nb.shape
+    nb2 = np.tile(np.arange(n)[:, None], (1, k_next)).astype(np.int64)
+    m2 = np.zeros((n, k_next), bool)
+    if n > 1:
+        cx, cy = (u[:, 0] + u[:, 2]) / 2, (u[:, 1] + u[:, 3]) / 2
+        h = (u[:, 3] - u[:, 1]).clip(0.3)
+        dy = cy[None, :] - cy[:, None]
+        below = dy > 0.6 * h[:, None]
+        nl = np.where(below, dy, np.inf).min(1)
+        on = below & (dy < (nl + 0.6 * h)[:, None])
+        on[np.repeat(np.arange(n), k0)[nbm.ravel()], nb.ravel()[nbm.ravel()]] = False
+        dx = cx[None, :] - cx[:, None]
+        half = k_next // 2
+        for s_, side in enumerate((dx < 0, dx >= 0)):
+            d = np.where(on & side, np.abs(dx), np.inf)
+            m = min(half, n)
+            o = np.argsort(d, axis=1, kind="stable")[:, :m]
+            ok = np.isfinite(np.take_along_axis(d, o, 1))
+            nb2[:, s_ * half:s_ * half + m] = np.where(ok, o, np.arange(n)[:, None])
+            m2[:, s_ * half:s_ * half + m] = ok
+    return np.concatenate([nb, nb2], 1), np.concatenate([nbm, m2], 1), np.concatenate([kind, np.zeros((n, k_next, 3), np.float32)], 1)
+
+
 def edge_features(u, nb, nbm, kind, line, seg, size_rel, bold, b_px):
     n = len(u)
     sl = lambda v: np.sign(v) * np.log1p(np.abs(v))  # noqa: E731
-    i = np.repeat(np.arange(n), K).reshape(n, K)
+    i = np.repeat(np.arange(n), nb.shape[1]).reshape(nb.shape)
     j = nb
     ui, uj = u[i], u[j]
     cxi, cyi = (ui[..., 0] + ui[..., 2]) / 2, (ui[..., 1] + ui[..., 3]) / 2
@@ -383,7 +424,7 @@ def edge_features(u, nb, nbm, kind, line, seg, size_rel, bold, b_px):
     wmin = np.minimum(ui[..., 2] - ui[..., 0], uj[..., 2] - uj[..., 0]).clip(min=0.3)
     hmin = np.minimum(ui[..., 3] - ui[..., 1], uj[..., 3] - uj[..., 1]).clip(min=0.3)
     same_line = line[i] == line[j]
-    ef = np.zeros((n, K, N_EDGE), np.float32)
+    ef = np.zeros((*nb.shape, N_EDGE), np.float32)
     ef[..., 0] = sl(cxj - cxi)
     ef[..., 1] = sl(cyj - cyi)
     ef[..., 2] = (ox / wmin).clip(-3, 1)

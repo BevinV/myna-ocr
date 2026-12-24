@@ -69,15 +69,15 @@ class Structure:
             if key not in _TAB_SESS:
                 sess = _ortsess(self._tab_path, self.threads)
                 shp = {i.name: i.shape for i in sess.get_inputs()}
-                _TAB_SESS[key] = (sess, int(shp["feats"][-1]), int(shp["ef"][-1]))
+                _TAB_SESS[key] = (sess, int(shp["feats"][-1]), int(shp["ef"][-1]), max(int(shp["nb"][-1]) - WG.K, 0))
             self._tab = _TAB_SESS[key]
         return self._tab
 
     def _run(self, words: list[dict], W: float, H: float, rules=None, table_pass: bool = False):
-        sess, nf, ne = self.sess, self.nf, self.ne
+        sess, nf, ne, k_next = self.sess, self.nf, self.ne, 0
         if table_pass and self._tab_path:
-            sess, nf, ne = self._table_session()
-        f, ids, nb, nbm, ef = WG.prepare(words, W, H, rules if self.uses_rules else None)
+            sess, nf, ne, k_next = self._table_session()
+        f, ids, nb, nbm, ef = WG.prepare(words, W, H, rules if self.uses_rules else None, k_next)
         f, ef = np.ascontiguousarray(f[:, :nf]), np.ascontiguousarray(ef[..., :ne])
         cl, tb, el = sess.run(None, {"feats": f[None], "ids": ids[None], "nb": nb[None], "nbm": nbm[None],
                                      "ef": ef[None], "mask": np.ones((1, len(words)), bool)})
@@ -129,7 +129,7 @@ class Structure:
     # ------------------------------------------------------------------ tables
     def table_html(self, segs: list[Seg]) -> str | None:
         """HTML of a table block's segments, or None when it has fewer than two words."""
-        words, wseg = _words(segs)
+        words, wseg = _words(segs, table=True)
         if len(words) < 2:
             return None
         b = np.array([w["box"] for w in words], np.float32)
@@ -179,6 +179,8 @@ class Structure:
         cols, ncol = _axis(m, col_l, flags[:, 3] > SPANC, (cb[:, 0] + cb[:, 2]) / 2)
         cols = _resolve_overlaps(m, rows, cols, cb, 0)
         rows = _resolve_overlaps(m, cols, rows, cb, 1)
+        if TN.ROW_SPLIT:
+            rows, nrow = TN._split_rows(cb, rows, cols, nrow)
         st = {"cells": [(rows[k][0], rows[k][1], cols[k][0], cols[k][1], cells[k], bool(flags[k, 0] > 0.5),
                          bool(flags[k, 1] > 0.5)) for k in range(m)], "nrow": nrow, "ncol": ncol}
         tw = [[*w["box"], w["text"]] for w in words]
@@ -279,7 +281,7 @@ def _model_words(words: list[dict]) -> list[dict]:
             for w in words]
 
 
-def _words(segs: list[Seg]):
+def _words(segs: list[Seg], table=False):
     """The segments' non-blank words as WordGraph input dicts, and each word's segment index."""
     words, wseg = [], []
     for si, s in enumerate(segs):
@@ -296,7 +298,39 @@ def _words(segs: list[Seg]):
                           "ocr": s.source == "ocr", "line": s.line, "seg": si, "pos": k, "nseg": len(ws),
                           "loose": None if wl is None else [float(v) for v in wl[:4]]})
             wseg.append(si)
+    if OCR_ROWS and (table or not ROWS_TABLE_ONLY):
+        _share_rows(segs, words, wseg)
     return words, wseg
+
+
+# 12-23: only the table pass: its training rows share one id; the layout heads' scan pages have one id per detected piece (0 % shared)
+ROWS_TABLE_ONLY = __import__("os").environ.get("MYNA_OCR_ROWS_TABLE", "1") == "1"
+OCR_ROWS = __import__("os").environ.get("MYNA_OCR_ROWS", "0") == "1"    # 12-23: OCR segments of one printed row share a line id, as a text layer's do
+OCR_SIZE = __import__("os").environ.get("MYNA_OCR_SIZE", "0") == "1"    # 12-23: OCR segments of one height (+-12 %) carry one size, as one font does
+
+
+def _share_rows(segs, words, wseg) -> None:
+    """The text layer gives the pieces of one printed line one id; the detector gives every piece its own.  Pieces that overlap
+    vertically by at least 60 % of the smaller one, chained left to right, get the id of the first."""
+    ids = [k for k, s in enumerate(segs) if s.source == "ocr"]
+    if len(ids) < 2:
+        return
+    b = np.array([segs[k].box[:4] for k in ids], np.float32)
+    row = {}; ends = []   # per open row: last piece's box, id
+    for j in np.argsort(b[:, 0], kind="stable"):
+        x0, y0, x1, y1 = b[j]; best = None
+        for r in ends:
+            q = r[0]; ov = min(y1, q[3]) - max(y0, q[1])
+            if ov >= 0.6 * min(y1 - y0, q[3] - q[1]) and max(y1 - y0, q[3] - q[1]) < 1.8 * min(y1 - y0, q[3] - q[1]) and x0 >= q[2] - 0.5 * (y1 - y0) and (best is None or ov > best[1]):
+                best = (r, ov)
+        if best is None:
+            r = [b[j], segs[ids[j]].line]; ends.append(r)
+        else:
+            r = best[0]; r[0] = b[j]
+        row[ids[j]] = r[1]
+    for w, si in zip(words, wseg):
+        if si in row:
+            w["line"] = row[si]
 
 
 def _bands(words: list[dict], band: int) -> list[list[int]]:

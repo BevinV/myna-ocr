@@ -53,11 +53,12 @@ from .mathread import MathReader, looks_math
 from .mathscan import Glyphs, MathScan
 from .mathv1 import MathV1, math_content as _v1_math
 from .ortsess import session as _ortsess
-from .pdfpage import _MATH_FONT, load_page, turn, turn_boxes
+from .pdfpage import _MATH_FONT, close_kept, load_page, turn, turn_boxes
 from .recognize import Recognizer
 from .refine import Refiner
 from .render import page_html
 from .route import RoutedRecognizer, has_routing
+from . import route as _route_mod
 from .rules import find_rules
 from .structure import Structure
 from .tables import TableReader
@@ -85,7 +86,7 @@ PROP_CUES = int(os.environ.get("MYNA_PROP_CUES", "6"))
 PROP_MAX = int(os.environ.get("MYNA_PROP_MAX", "30"))
 INL_THR = float(os.environ.get("MYNA_INL_THR", "0.40"))
 INL_CONF = float(os.environ.get("MYNA_INL_CONF", "0.80"))
-INL_CUES = int(os.environ.get("MYNA_INL_CUES", "3"))
+INL_CUES = int(os.environ.get("MYNA_INL_CUES", "0"))   # 12-23 im10: was 3, set for the older, noisier detector
 INL_LCONF = float(os.environ.get("MYNA_INL_LCONF", "0.90"))
 INL_LOG = os.environ.get("MYNA_INL_LOG", "")       # 12-16 25g: JSON line per inline candidate that reaches the reader (features + read)
 INL_GATE = os.environ.get("MYNA_INL_GATE", "")     # 12-16 25g: learned acceptance gate (npz: w, b, mu, sd, thr) replacing l_lexicon / low_conf / plain
@@ -100,6 +101,38 @@ _INL_STRUCT = re.compile(r"[\^_]|\\(frac|dfrac|sqrt|sum|int|prod|lim|partial|inf
 
 
 _INL_G = {}
+
+
+INL_CHARS = os.environ.get("MYNA_INL_CHARS", "1") == "1"   # 12-23 im9: inline formulas whose box holds no word centre are placed by characters
+
+
+def _char_splice(words, x0: float, x1: float):
+    """Where an inline formula box [x0, x1] goes in an OCR line when no word is centred in it: the reader glued the symbol to a
+    neighbour, or skipped it.  -> (first word replaced, end, characters replaced, (left rest, right rest), words touched);
+    None when a formula already placed covers it.  A word's characters are taken as evenly spaced over its box."""
+    cx = (x0 + x1) / 2
+    touch = []
+    for j, (b, w) in enumerate(words):
+        o = min(x1, float(b[2])) - max(x0, float(b[0]))
+        if o <= 0 or not w:
+            continue
+        if "$" in w:
+            if o > 0.5 * (x1 - x0):
+                return None
+            continue
+        p = (float(b[2]) - float(b[0])) / len(w)
+        ins = [i for i in range(len(w)) if x0 <= float(b[0]) + (i + 0.5) * p <= x1]
+        if ins:
+            touch.append((j, ins[0], ins[-1] + 1, p))
+    if not touch or touch[-1][0] - touch[0][0] + 1 != len(touch):
+        k = sum((float(b[0]) + float(b[2])) / 2 < cx for b, _ in words)
+        return k, k, "", (None, None), [min(k, len(words) - 1)]
+    (j0, a, _, p0), (j1, _, e, p1) = touch[0], touch[-1]
+    (b0, w0), (b1, w1) = words[j0], words[j1]
+    cov = w0[a:e] if j0 == j1 else w0[a:] + "".join(words[j][1] for j in range(j0 + 1, j1)) + w1[:e]
+    left = (np.array([b0[0], b0[1], float(b0[0]) + a * p0, b0[3]], np.float32), w0[:a]) if a else None
+    right = (np.array([float(b1[0]) + e * p1, b1[1], b1[2], b1[3]], np.float32), w1[e:]) if e < len(w1) else None
+    return j0, j1 + 1, cov, (left, right), list(range(j0, j1 + 1))
 
 
 def _inl_feats(sc, conf, latex, covered, core, lexall, sg, idx, n_box, n_disp, cues, x0, y0, x1, y1) -> list:
@@ -123,6 +156,13 @@ def _inl_gate(fv) -> float:
         z = np.load(INL_GATE); _INL_G.update(w=z["w"], b=float(z["b"]), mu=z["mu"], sd=z["sd"], thr=float(z["thr"]))
     x = (np.asarray(fv, np.float64) - _INL_G["mu"]) / _INL_G["sd"]
     return float(1.0 / (1.0 + np.exp(-(x @ _INL_G["w"] + _INL_G["b"]))))
+
+
+def _upright_abbr(latex: str) -> bool:
+    """Upright letters joined by slashes and nothing else (\\mathrm{Q}/\\mathrm{A}, \\mathrm{N/A})."""
+    if not re.fullmatch(r"(?:\\mathrm\s*\{[A-Za-z/\s]+\}|[/\s])+", latex):
+        return False
+    return bool(re.fullmatch(r"[A-Za-z]+(?:/[A-Za-z]+)+", re.sub(r"\\mathrm|[{}\s]", "", latex)))
 
 
 def _inline_plain(latex: str) -> bool:
@@ -160,12 +200,15 @@ _CMEX_WS = {"\t": "}", "\n": "⟨", "\x0b": "⟩", "\x0c": "|", "\r": "‖", "\x
             "\x1e": "/", "\x1f": "\\", " ": "("}
 
 # ---------------------------------------------------------------- OCR
-MIN_CONF = 0.3            # OCR lines read with lower mean confidence are dropped
+MIN_CONF = float(os.environ.get("MYNA_MIN_CONF", "0.3"))            # OCR lines read with lower mean confidence are dropped
 ORIENT_LINES = 16         # scanned pages: lines sampled to find which way up the page reads
 ORIENT_CROP = 384         # ... each cut to its first this many crop pixels (about a dozen characters)
 ORIENT_SURE = 0.9         # a page read at least this confidently as it is stays as it is
 ORIENT_MIN = 0.6          # a turn must read at least this confidently ...
 ORIENT_MARGIN = 0.2       # ... and this much more confidently than the page as it is
+SIDE_SCAN = os.environ.get("MYNA_SIDE_SCAN", "1") != "0"   # 12-23: scans too: a sideways part beside upright text is read in its own frame
+SIDE_SCAN_MARKS = 100     # ... looked for when the upright read leaves this many character-sized marks that line up vertically
+SIDE_SCAN_CONF = 0.8      # ... and kept when it reads at least this confidently
 ORIENT_QSURE = float(os.environ.get("MYNA_ORIENT_QSURE", "0.4"))   # 2026-11-25: > 0 lets a far better quarter turn skip the line-length guard
 ORIENT_QSKIP = 6.0        # upright lines at least this long (median length / height) rule out a quarter turn
 # orientation net (orient.onnx): a page whose sampled lines it finds upright with mean probability >= ONET_SURE
@@ -822,11 +865,28 @@ class Converter:
             gh = [C.crop_line_geo_hi(gray, c, H, self.rec_hi) for c, H in cH]
             cands = list(C.CAND_LOG) if len(C.CAND_LOG) == len(cH) else None
             geo = [g for g, _ in gh]
+            rp = None
+            if getattr(self.rec, "rv2", None) is not None:   # 12-22 route_v2: all lines of the page at once
+                rp = self.rec.rv2([g[0] for g in geo], np.array([ln.box for ln in lines], np.float32).reshape(-1, 4), gray.shape[::-1])
+                if _route_mod.RV2_JUNK > 0:   # non-text lines (logos, rules, art) are dropped before any reader runs
+                    kp = np.flatnonzero(rp["nontext"] < _route_mod.RV2_JUNK).tolist()
+                    if len(kp) < len(lines):
+                        if not kp:
+                            return []
+                        lines, cH, gh, geo = ([v[k] for k in kp] for v in (lines, cH, gh, geo))
+                        cands = [cands[k] for k in kp] if cands is not None else None
+                        rp = {n: v[kp] for n, v in rp.items()}
+                self.rec.rv2_in = rp
             if TALL_MUL != 1.0 and hasattr(self.rec, "tall"):   # stacked-mark experts read taller strips of their lines
                 self.rec.tall = [C.TallHi(gray, c, H * TALL_MUL, self.rec_hi) for c, H in cH]
+            if _route_mod.WPAD > 0 and hasattr(self.rec, "wpad"):   # 12-21 night: W experts read wider-padded strips
+                self.rec.wpad = ([C.PadHi(gray, c, H, self.rec_hi, _route_mod.WPAD) for c, H in cH],
+                                 [C.PadHi(gray, c, H, self.rec_hi, _route_mod.WPAD, TALL_MUL) for c, H in cH])
             reads = self.rec([g[0] for g in geo], hi=[h for _, h in gh])
             if hasattr(self.rec, "tall"):
                 self.rec.tall = None
+            if hasattr(self.rec, "wpad"):
+                self.rec.wpad = None
         else:
             geo = [C.crop_line_geo(gray, c, H) for c, H in cH]
             cands = list(C.CAND_LOG) if len(C.CAND_LOG) == len(cH) else None
@@ -835,6 +895,7 @@ class Converter:
         if len(srcs) != len(reads):
             srcs = [None] * len(reads)
         alts = getattr(self.rec, "last_alt", None) or {}
+        clay = getattr(self.rec, "last_clay", None) or {}
         self._hwp = getattr(self.rec, "last_hwp", None)   # 2026-11-26: the handwriting gate's page score (None: no gate)
         if DUALPOL and reads:
             reads, srcs, alts, geo = self._dual_polarity(gray, cH, reads, list(srcs), dict(alts), geo, cands)
@@ -854,6 +915,10 @@ class Converter:
                 at, ac, axs = alts[k]
                 out[-1].alt = (at.strip(), _ocr_words(at.strip(), axs, x0, sx, ln.box))
                 out[-1].alt_conf = float(ac)
+            if k in clay and clay[k] is not None and clay[k][0] and clay[k][0].strip():
+                ct, _cc, cxs = clay[k]; ct = ct.strip()
+                csp = _ocr_words(ct, cxs, x0, sx, ln.box, ideographs=False) if any(_ideograph(ch) for ch in ct) else None
+                out[-1].clay = (ct, _ocr_words(ct, cxs, x0, sx, ln.box), csp, float(_cc))
         return out
 
     def _dual_polarity(self, gray, cH, reads, srcs, alts, geo, cands=None):
@@ -1254,9 +1319,15 @@ class Converter:
                 st["not_text_block"] += 1; continue
             sg = segs[host]
             idx = [j for j, (wb, wt) in enumerate(sg.words) if x0 - 2 <= (float(wb[0]) + float(wb[2])) / 2 <= x1 + 2]
-            if not idx or idx != list(range(idx[0], idx[-1] + 1)):
+            cut = None
+            if not idx and INL_CHARS:   # 12-23 im9: no word is centred in the box: place it by characters
+                cut = _char_splice(sg.words, x0, x1)
+                if cut is None:
+                    st["overlap"] += 1; continue
+                idx = cut[4]
+            if not cut and (not idx or idx != list(range(idx[0], idx[-1] + 1))):
                 st["no_words"] += 1; continue
-            covered = [sg.words[j][1] for j in idx]
+            covered = [sg.words[j][1] for j in idx] if not cut else [cut[2]] if cut[2] else []
             if any("$" in w for w in covered):
                 st["overlap"] += 1; continue
             if any(_cjk_share(w) > 0 for w in covered):
@@ -1270,6 +1341,8 @@ class Converter:
             if crop.size < 64:
                 continue
             latex, conf, _ = self.mathv1.read(crop, C.ink_map)
+            if latex and _upright_abbr(latex):   # 12-23 im11: 'Q/A', 'I/O' in upright letters is text
+                st["abbr"] += 1; continue
             if INL_LOG or INL_GATE:
                 fv = _inl_feats(sc, conf, latex or "", covered, core, lexall, sg, idx, n_box, len(disp), cues, x0, y0, x1, y1)
                 if INL_LOG:
@@ -1289,6 +1362,18 @@ class Converter:
                     st["low_conf"] += 1; continue
                 if not _v1_math(latex) or _inline_plain(latex) or not _INL_STRUCT.search(latex):
                     st["plain"] += 1; continue
+            if cut:
+                lo, hi, _cov, (left, right), _ = cut
+                new = []
+                if left and left[1][-1:].isalnum():
+                    new.append(left); left = None
+                tail_ = right if right and right[1][:1].isalnum() else None
+                new.append((np.array([x0, sg.box[1], x1, sg.box[3]], np.float32), (left[1] if left else "") + "$" + latex + "$" + (right[1] if right and not tail_ else "")))
+                if tail_:
+                    new.append(tail_)
+                sg.words = list(sg.words[:lo]) + new + list(sg.words[hi:])
+                sg.text = " ".join(w for _, w in sg.words if w)
+                st["accepted_chars"] += 1; continue
             wb = [sg.words[j][0] for j in idx]
             ub = np.array([min(float(b[0]) for b in wb), min(float(b[1]) for b in wb),
                            max(float(b[2]) for b in wb), max(float(b[3]) for b in wb)], np.float32)
@@ -1438,6 +1523,11 @@ class Converter:
                 take = [k for k, x in enumerate(px) if left < x < right and k not in used and not text[k].isspace()]
                 used.update(take)
                 repl[i] = "".join(text[k] for k in take)
+            if SPLICE_ALIGN:
+                al = _align_fill([ch.text[i] for i in ids], [_unmapped(ch.text[i]) and not mfont(i) for i in ids], text)
+                if al is not None:
+                    for k, v in al.items():
+                        repl[ids[k]] = v
             for w in s.words:
                 if any(i in repl for i in w.chars):
                     w.text = "".join(repl.get(i, ch.text[i]) for i in w.chars)
@@ -1449,11 +1539,16 @@ class Converter:
         self._inl = None
         t = {}
         t0 = time.perf_counter()
-        pg = load_page(pdf, index, DPI)
+        pg = load_page(pdf, index, DPI, keep=VECCHART)
         t["load_ms"] = 1000 * (time.perf_counter() - t0)
         gray = pg.gray
         ch = pg.chars
-        if FORCE_OCR:
+        broken = (BROKEN_LAYER > 0 and _broken_brahmic_layer(ch, gray)) or (ACCENT_LAYER and self._accents_lost(ch, gray)) \
+            or (LAYER_CER > 0 and self._script_layer_wrong(ch, gray))
+        if broken:
+            t["broken_layer"] = 1
+        if FORCE_OCR or broken:   # 12-22: a Brahmic layer whose word spaces fall inside drawn clusters is read by OCR
+            close_kept(pg)
             return self.page_from_image(gray, t, hires=_HiRes(pdf, index, gray.shape) if MATHV1_HIRES else None)
         if ch.font:
             _cmex_delimiters(ch)
@@ -1478,11 +1573,13 @@ class Converter:
                     ch.invisible[i] = True
             vis = [i for i in vis if ch.font[i] not in cipher]
         if not self._layer_usable(ch, vis):
+            close_kept(pg)
             return self.page_from_image(gray, t, hires=_HiRes(pdf, index, gray.shape) if MATHV1_HIRES else None)
         k = _upright_turn(ch, vis)
         if k and STAMP_TURN and pg.image_area >= STAMP_IMAGE and len(vis) < STAMP_CHARS:
             # a scan with a few hundred layer characters (a sideways "Downloaded from ..." stamp): the stamp must not
             # turn the scanned page; read the page as an image (OCR finds its own orientation)
+            close_kept(pg)
             return self.page_from_image(gray, t, hires=_HiRes(pdf, index, gray.shape) if MATHV1_HIRES else None)
         if k:
             H0, W0 = gray.shape
@@ -1493,6 +1590,10 @@ class Converter:
         if LIG_FIX:
             _dropped_ligatures(tsegs, ch)   # 12-14 A3b: ligatures missing from the layer ('ofce')
         self._splice(gray, ch, tsegs)   # text-layer glyphs with no Unicode: re-read by the recognizer
+        if SUP_FIX:
+            _sup_digits(tsegs, ch)   # 12-19: raised small digits (footnote markers, exponents) -> superscript code points
+        if FW_JOIN:
+            _fw_digit_join(tsegs, ch)   # 12-19: full-width digits split by their em-box spacing ('１ １' -> '１１')
         cb_plan = {}
         if CB_TOKENS and not k and (pg.checkboxes or any(c in _BOX_EMPTY or c in _BOX_CHECKED or c == '\u00a3' for c in ch.text)):
             cb_plan = _checkbox_tokens(tsegs, ch, pg.checkboxes)   # 12-14 #9: check boxes -> [ ] / [x]
@@ -1540,8 +1641,19 @@ class Converter:
             page = self._finish(gray, segs, source, t, layer=pg)
             if FIG_BOXES and not k and pg.image_boxes:
                 _image_figures(page, pg.image_boxes)   # 12-14 #10: text-less figure blocks for embedded images
+                from . import render as _RF
+                if _RF.FIGALT and _RF._in_figure(page):   # 12-20: text inside the new figure boxes -> <img alt>
+                    page.html = page_html(page)
         if cb_map:
             _apply_checkboxes(page, cb_plan, cb_map, ch)   # 12-14: tokens into the laid-out words, then re-render
+        if VECCHART and not k and not pg.rotation and source in ("text", "hybrid"):   # 12-20 plan 6: vector charts -> tables
+            _pp = pg.meta.get("pdfium_page") or pdf[index]
+            try:
+                _vector_charts(page, _pp, gray, self)
+            finally:
+                if pg.meta.get("pdfium_page") is not _pp:
+                    _pp.close()
+        close_kept(pg)
         if not k and not pg.rotation:
             page.shrike_raw = getattr(pg.chars, "shrike_raw", None)
         if k:
@@ -1552,7 +1664,99 @@ class Converter:
                 page.math_boxes = np.asarray(ch.tight[mi], np.float32)
         return page
 
+    def _accents_lost(self, ch, gray) -> bool:
+        """12-22: _accent_stripped_layer's screen, then OCR of up to 10 of the suspect words: the layer is accent-stripped when
+        OCR writes accents on at least half of them (a real 'Interpreter' or unaccented Spanish reads back as it is)."""
+        cand = _accent_stripped_layer(ch)
+        if not cand:
+            return False
+        ws = [w for w in text_words(ch) if w.quarter == 0 and w.chars and not ch.invisible[w.chars[0]]
+              and w.text.strip(".,;:()!?\"'").lower() in cand]
+        seen, pick = set(), []
+        for w in ws:   # distinct words, longest first
+            k = w.text.strip(".,;:()!?\"'").lower()
+            if k not in seen:
+                seen.add(k); pick.append(w)
+        pick = sorted(pick, key=lambda w: -len(w.text))[:10]
+        if len(pick) < 4:
+            return False
+        geo = []
+        for w in pick:
+            x0, y0, x1, y1 = (float(v) for v in w.loose[:4])
+            cy, H = (y0 + y1) / 2, max(y1 - y0, 2.0)
+            geo.append(C.crop_line_geo_hi(gray, np.array([[max(0.0, x0 - 0.3 * H), cy], [x1 + 0.3 * H, cy]], np.float32),
+                                          H, self.rec_hi or C.HEIGHT))
+        reads = self.rec([g[0][0] for g in geo], hi=[g[1] for g in geo]) if self.rec_hi else self.rec([g[0][0] for g in geo])
+        acc = sum(1 for r in reads if any(ord(c) > 127 and c.isalpha() for c in r[0]))
+        return acc >= 0.5 * len(pick)
+
+    def _script_layer_wrong(self, ch, gray) -> bool:
+        """12-22 night: the page's non-Latin text layer against its own OCR: up to 8 segments, spread over the page, that are
+        mostly Arabic / Hebrew / Indic / Thai / Khmer / ... letters are read by OCR; when confident readings (median
+        confidence >= LAYER_CONF) differ from the layer in more than LAYER_CER of the letters (median over the segments), the
+        font's character map is wrong (Khmer / Gurmukhi subset fonts) and the page is read by OCR.  A sound layer agrees."""
+        self._lv = None
+        if gray is None or sum(1 for c in ch.text if c and _w_letter(c[0])) < 40:
+            return False
+        from difflib import SequenceMatcher
+        words = [w for w in text_words(ch) if w.quarter == 0 and w.chars and not ch.invisible[w.chars[0]]]
+        nw = lambda t: sum(_w_letter(c) for c in t)
+        segs = [g for g in text_segments(words) if nw(g.text) >= 8 and nw(g.text) >= 0.6 * sum(not c.isspace() for c in g.text)]
+        if len(segs) < 3 or (LAYER_SYL > 0 and _bad_syllables(" ".join(g.text for g in segs)) < LAYER_SYL):
+            return False
+        segs = sorted(sorted(segs, key=lambda g: -len(g.text))[:max(8, len(segs) // 2)], key=lambda g: float(g.loose[1]))
+        segs = [segs[round(i * (len(segs) - 1) / 7)] for i in range(8)] if len(segs) > 8 else segs
+        geo = []
+        for g in segs:
+            x0, y0, x1, y1 = (float(v) for v in g.loose[:4]); cy, H = (y0 + y1) / 2, max(y1 - y0, 2.0)
+            geo.append(C.crop_line_geo_hi(gray, np.array([[max(0.0, x0 - 0.3 * H), cy], [x1 + 0.3 * H, cy]], np.float32), H, self.rec_hi or C.HEIGHT))
+        reads = self.rec([g[0][0] for g in geo], hi=[g[1] for g in geo]) if self.rec_hi else self.rec([g[0][0] for g in geo])
+        key = lambda t: "".join(c for c in unicodedata.normalize("NFKC", t) if unicodedata.category(c)[0] in "LM" and c != "\u0640")
+        cer = sorted(1.0 - SequenceMatcher(None, key(r[0]), key(g.text), autojunk=False).ratio() for r, g in zip(reads, segs))
+        conf = sorted(float(r[1]) for r in reads)
+        self._lv = (round(cer[len(cer) // 2], 3), round(conf[len(conf) // 2], 3), len(segs))
+        return cer[len(cer) // 2] > LAYER_CER and conf[len(conf) // 2] >= LAYER_CONF
+
     def _cipher_fonts(self, gray, ch) -> set:
+        """Fonts whose layer text is a cipher: the Latin-coded check below, plus (1.0.1) Arabic / Hebrew / Indic fonts
+        exporting ASCII codes inside their words (_intrusion_fonts)."""
+        bad = self._cipher_fonts_latin(gray, ch)
+        bad = bad | _intrusion_fonts(ch) if CIPHER_INTR else bad
+        if CIPHER_LATV:   # 12-22: Latin intrusion fonts are dropped only when their lines disagree with their own OCR
+            return bad | self._layer_disagrees(gray, ch, _latin_intrusion_fonts(ch) - bad)
+        return bad | _latin_intrusion_fonts(ch) if CIPHER_LAT else bad
+
+    def _layer_disagrees(self, gray, ch, fonts) -> set:
+        """12-22: of `fonts` (Latin fonts with letter-punctuation-letter intrusions), those whose intrusions are not on the page:
+        up to 8 of the font's segments that hold an intrusion are OCR'd; when OCR sees fewer than a third as many of the
+        intrusion characters (LAT_INTR) as the layer has there, the layer exports letters as punctuation (a Czech font:
+        C-caron -> "'"); a real 'del(2' or 'GT*SV' reads back with its '(' / '*' and the layer is kept."""
+        if not fonts:
+            return set()
+        words = [w for w in text_words(ch) if w.quarter == 0 and w.chars and not ch.invisible[w.chars[0]]
+                 and ch.font[w.chars[0]] in fonts]
+        byf = {}
+        for w in words:
+            byf.setdefault(ch.font[w.chars[0]], []).append(w)
+        intr = lambda t: sum(1 for i in range(1, len(t) - 1) if t[i] in LAT_INTR_V and t[i - 1].isalpha() and t[i + 1].isalpha())
+        bad = set()
+        for f, ws in byf.items():
+            segs = [sg for sg in text_segments([w for w in ws if len(w.text) >= 2]) if intr(sg.text) and len(sg.text) >= 4][:8]
+            if not segs:
+                continue
+            geo = []
+            for sg in segs:
+                x0, y0, x1, y1 = (float(v) for v in sg.loose[:4])
+                cy, H = (y0 + y1) / 2, max(y1 - y0, 2.0)
+                geo.append(C.crop_line_geo_hi(gray, np.array([[max(0.0, x0 - 0.3 * H), cy], [x1 + 0.3 * H, cy]], np.float32),
+                                              H, self.rec_hi or C.HEIGHT))
+            reads = self.rec([g[0][0] for g in geo], hi=[g[1] for g in geo]) if self.rec_hi else self.rec([g[0][0] for g in geo])
+            lay = sum(intr(sg.text) for sg in segs); ocr = sum(sum(r[0].count(c) for c in LAT_INTR_V) for r in reads)
+            if ocr < lay / 3:
+                bad.add(f)
+        return bad
+
+    def _cipher_fonts_latin(self, gray, ch) -> set:
         """12-14 (#3, text P3): fonts whose layer text is a cipher (wrong ToUnicode: legacy Indic fonts exporting Latin
         codes, a Czech font mapping c-caron to '"', a Caesar-shifted header).  Screen: the font's words look Latin but
         few are lexicon words or many mix letters with odd symbols; decide: OCR up to 8 of its segments and compare with the
@@ -1565,17 +1769,32 @@ class Converter:
         # cheap screen first (no word building): a font whose visible glyphs hold >= 3 % unusual symbols (cipher text is
         # full of them: '¥ © { ` $ « Þ ½ Ã') -- the rest of the page's fonts are not looked at further
         cnt, odd = {}, {}
+        skipf: dict = {}   # 12-21 speed: math / TeX verdict per font name, not per character
         for i in range(len(ch)):
             c = ch.text[i]
             if ch.invisible[i] or c.isspace() or not ch.font[i]:
                 continue
             f = ch.font[i]
-            if _is_math_font(f) or _MR.is_tex_text_font(f):
+            sk = skipf.get(f)
+            if sk is None:
+                sk = skipf[f] = bool(_is_math_font(f) or _MR.is_tex_text_font(f))
+            if sk:
                 continue
             cnt[f] = cnt.get(f, 0) + 1
-            if c in _CIPHER_ODD or 0x00A0 <= ord(c) <= 0x00BF or c in "\u00de\u00fe\u00d0\u00f0\u00ff":
+            if c in _CIPHER_ODD or 0x00A0 <= ord(c) <= 0x00BF or c in "\u00de\u00fe\u00d0\u00f0\u00ff" \
+                    or (CIPHER_CC and c not in "\x00\t\r\n" and unicodedata.category(c) == "Cc"):
                 odd[f] = odd.get(f, 0) + 1
         sus = {f for f, n in cnt.items() if n >= 20 and odd.get(f, 0) >= 0.03 * n}
+        if CIPHER_OOV > 0:   # 12-22 night: also a Latin-looking font whose words are in no lexicon (legacy Sinhala / Indic fonts on plain letters)
+            wf = {}
+            for w in text_words(ch):
+                if w.quarter == 0 and w.chars and not ch.invisible[w.chars[0]]:
+                    f = ch.font[w.chars[0]]
+                    if f and f not in sus and cnt.get(f, 0) >= 60:
+                        a = w.text.strip(".,;:()[]\"'!?").lower()
+                        if len(a) >= 3 and not any(c.isdigit() for c in a):
+                            k = wf.setdefault(f, [0, 0]); k[0] += 1; k[1] += a in _R.VOCAB
+            sus |= {f for f, (n, k) in wf.items() if n >= 12 and k <= CIPHER_OOV * n}
         # 12-17 review: Zawgyi-One is a Myanmar font whose code points are not Unicode Burmese: its layer is always a cipher
         zaw = {f for f in cnt if ZAWGYI and "zawgyi" in f.lower()}
         if not sus:
@@ -1603,8 +1822,8 @@ class Converter:
             if hit >= 0.3 and weird < 0.3:
                 continue
             segs = [s for s in text_segments(cand) if len(s.text) >= 6][:8]
-            if len(segs) < 3:
-                continue
+            if len(segs) < 3 and not (CIPHER_CC and segs and sum(len(s.text) for s in segs) >= 20):
+                continue   # 1.0.1: one line of >= 20 characters is enough evidence (a ciphered running header)
             geo = []
             for s in segs:
                 x0, y0, x1, y1 = (float(v) for v in s.loose[:4])
@@ -1733,26 +1952,27 @@ class Converter:
             # reads far better (2026-11-25: sideways handwritten forms, short fields both ways, read 0.92 vs 0.3 as given)
         return best, (lines0 if best == 0 else lines1 if best == 1 else None)
 
-    def page_from_image(self, gray: np.ndarray, t: dict | None = None, hires=None) -> Page:
+    def page_from_image(self, gray: np.ndarray, t: dict | None = None, hires=None, upright: bool = False) -> Page:
+        """upright=True (12-22, region crops): the image is read as it is, with no deskew or quarter-turn test."""
         t = t or {}
         a = 0.0
-        if DESKEW:   # a scan turned a few degrees is read upright, its boxes then mapped back to the page as given
+        if DESKEW and not upright:   # a scan turned a few degrees is read upright, its boxes then mapped back to the page as given
             gray, a = _deskew(gray)
             if a:
                 t["deskew_deg"] = a
                 if hires is not None:
                     hires.angle = a
-        page = self._page_from_image(gray, t, hires=hires)
+        page = self._page_from_image(gray, t, hires=hires, upright=upright)
         if a and DESKEW_BACK:
             _skew_back(page, a)
         return page
 
-    def _page_from_image(self, gray: np.ndarray, t: dict | None = None, hires=None) -> Page:
+    def _page_from_image(self, gray: np.ndarray, t: dict | None = None, hires=None, upright: bool = False) -> Page:
         """A page image (gray uint8) read by OCR, turned upright first (ORIENT)."""
         self._inl = None
         t = t or {}
         k, lines = 0, None
-        if ORIENT:
+        if ORIENT and not upright:
             t0 = time.perf_counter()
             k, lines = self.orient(gray)
             t["orient_ms"] = 1000 * (time.perf_counter() - t0)
@@ -1763,6 +1983,8 @@ class Converter:
         segs = self.ocr_segments(gray, lines=lines)
         if TINY_DROP:
             segs = _drop_tiny(segs)
+        if JUNK_CONF > 0:
+            segs = [sg for sg in segs if not _junk_line(sg)]
         t["ocr_ms"] = 1000 * (time.perf_counter() - t0)
         if self.mathv1 is not None and segs:
             t0 = time.perf_counter()
@@ -1772,10 +1994,71 @@ class Converter:
             t0 = time.perf_counter()
             segs = self._scan_math(gray, segs)
             t["math_ms"] = 1000 * (time.perf_counter() - t0)
+        side = self._side_part(gray, segs, t) if SIDE_SCAN and not upright and segs else None
+        if side:
+            segs, spage = side
         page = self._finish(gray, segs, "ocr", t)
+        if side:
+            n = len(page.segs)
+            for b in spage.blocks:
+                b.segs = [n + i for i in b.segs]
+            page = self._assemble(page.width, page.height, page.segs + spage.segs, page.blocks + spage.blocks, "ocr", t)
         if k:
             _turn_back(page, k, W0, H0)
         return page
+
+    def _side_part(self, gray: np.ndarray, segs: list, t: dict):
+        """_two_frames for scans: a sizeable part running sideways beside upright text (a turned table under an upright
+        running head).  -> (the upright segments, the sideways part as a page in this frame), or None.
+        Only looked for when the upright read leaves many character-sized marks that line up vertically."""
+        t0 = time.perf_counter()
+        good = np.array([sg.box for sg in segs if sg.conf >= SIDE_SCAN_CONF and len(sg.text) >= 3], np.float32).reshape(-1, 4)
+        found = _vertical_marks(gray, good)
+        t["side_gate_ms"] = 1000 * (time.perf_counter() - t0)
+        if not found:
+            return None
+        H, W = gray.shape
+
+        def lines_at(q):   # the detector's lines on the page turned q quarters, without those the upright read already has
+            g = np.ascontiguousarray(np.rot90(gray, q))
+            return g, [ln for ln in self.det(g) if _overlap(turn_boxes(np.asarray(ln.box, np.float32).reshape(1, 4), 4 - q, g.shape[1], g.shape[0])[0], good) < 0.3]
+
+        gs, lines = lines_at(1)
+        if sum((ln.box[2] - ln.box[0]) / max(ln.H, 1.0) * 2 for ln in lines) < SIDE_MIN_CHARS:   # about two characters per line height
+            return None
+        up, down = self._sample_conf(gs, lines)
+        q = 1 if up >= down else 3
+        if max(up, down) < SIDE_SCAN_CONF:
+            return None
+        if q == 3:
+            gs, lines = lines_at(3)
+        geo, hwp = self._ocr_geo, self._hwp   # the upright read's per-line crops, used again by its own layout below
+        ss = self.ocr_segments(gs, lines=lines)
+        n = sum(len(sg.text) for sg in ss)
+        page = None
+        if n >= SIDE_MIN_CHARS and sum(sg.conf * len(sg.text) for sg in ss) >= SIDE_SCAN_CONF * n:
+            inl, self._inl = self._inl, None
+            if self.mathv1 is not None:
+                ss = self._scan_math_v1(gs, ss)
+            page = self._finish(gs, ss, "ocr", {})
+            _turn_back(page, q, W, H)
+            page.rotation = 0
+            self._inl = inl
+        self._ocr_geo, self._hwp = geo, hwp
+        if page is None or not page.segs:
+            return None
+        for sg in page.segs:
+            sg.line += 100_000   # line numbers apart from the upright read's
+        sb = np.array([sg.box for sg in page.segs], np.float32).reshape(-1, 4)
+        x0, y0, x1, y1 = sb[:, 0].min(), sb[:, 1].min(), sb[:, 2].max(), sb[:, 3].max()
+        keep = []
+        for sg in segs:   # what the upright read made of the sideways part goes
+            cx, cy = (sg.box[0] + sg.box[2]) / 2, (sg.box[1] + sg.box[3]) / 2
+            inside = x0 <= cx <= x1 and y0 <= cy <= y1 and (sg.conf < SIDE_SCAN_CONF or len(sg.text) < 3)
+            if not inside and _overlap(sg.box, sb) < 0.3:
+                keep.append(sg)
+        t["side_ms"] = 1000 * (time.perf_counter() - t0)
+        return keep, page
 
     def _finish(self, gray, segs, source, t, layer=None) -> Page:
         H, W = gray.shape
@@ -1783,6 +2066,23 @@ class Converter:
         if stray:
             segs = _drop_stray_han(segs)
         blocks = self._blocks(gray, segs, t, layer)
+        if MINSCRIPT or STRAY2:   # after layout (12-20 v2: dropping before it re-shaped blocks and tables), never in tables
+            keep = {id(s) for s in segs}
+            if MINSCRIPT:
+                keep &= {id(s) for s in _drop_minor_script(segs)}
+            if STRAY2:
+                keep &= {id(s) for s in _drop_stray_short(segs)}
+            for bl in blocks:
+                if bl.label != "table":
+                    bl.segs = [i for i in bl.segs if id(segs[i]) in keep]
+            blocks = [bl for bl in blocks if bl.segs or bl.label in ("table", "figure") or bl.html]
+        if UNREAD > 0 and (source == "ocr" or UNREAD_HYB):   # 12-22 night: what no reader could read is not text (photos, stamps, logos); after layout, never in tables
+            _drop_unread(segs, blocks, UNREAD if source == "ocr" else UNREAD_HYB)
+            blocks = [bl for bl in blocks if bl.segs or bl.label in ("table", "figure") or bl.html]
+        if MARGINNUM:   # 12-20 plan 1D: a margin column of line numbers is page furniture, not part of the prose
+            blocks = _margin_numbers(segs, blocks, W)
+        if CODEBLK:   # 12-20 plan 1D: code listings as <pre> blocks with their indentation
+            _code_blocks(segs, blocks, layer)
         if stray or (STRAY_HAN and not any(_HAN_RE.search(sg.text) for sg in segs)):
             # table cells are read again by the table reader: its HTML gets the same cleaning (a page with no Han
             # left in its lines has none in its tables either)
@@ -1790,10 +2090,17 @@ class Converter:
                 if bl.html and _HAN_RE.search(bl.html):
                     bl.html = _HAN_RE.sub("", bl.html)
         obst = list(getattr(layer, "image_boxes", []) or []) if layer is not None and getattr(layer, "turned", 0) == 0 else []
+        if COLSPLIT:
+            blocks = _split_columns(segs, blocks)
         return self._assemble(W, H, segs, blocks, source, t, obst)
 
     def _assemble(self, W, H, segs, blocks, source, t, obstacles=None) -> Page:
         blocks = L.order_blocks(blocks, segs, W, H, self.order, obstacles)
+        if FURN_MAXW > 0:   # 12-22: a running header / footer is short; a multi-line block of many words is body text
+            for bl in blocks:
+                if bl.label == "page_furniture" and len(bl.segs) >= 2 and \
+                        sum(len(segs[i].text.split()) for i in bl.segs) >= FURN_MAXW:
+                    bl.label = "text"
         page = Page(width=W, height=H, segs=segs, blocks=blocks, source=source, timings=t)
         page.html = page_html(page)
         return page
@@ -1822,6 +2129,17 @@ class Converter:
                 if sg.alt is not None and sg.alt_conf >= HW_LAYOUT_LINE:
                     hwv[i] = (sg.text, sg.words)
                     sg.text, sg.words = sg.alt
+        _cl = {}
+        if os.environ.get("MYNA_CLAY", "1") != "0":   # 12-20 diagnostic: layout sees the layout-only C reading
+            for i, sg in enumerate(segs):
+                v = getattr(sg, "clay", None) if sg.source == "ocr" else None
+                if v is not None:   # every C line: C v2 also moves character positions (word boxes), not only text
+                    _cl[i] = (sg.text, sg.words, sg.wspaced, sg.conf)
+                    _pp = os.environ.get("MYNA_CLAY_PARTS", "twsc")
+                    if "t" in _pp: sg.text = v[0]
+                    if "w" in _pp: sg.words = v[1]
+                    if "s" in _pp: sg.wspaced = v[2]
+                    if "c" in _pp: sg.conf = v[3]
         cjk = any(sg.wspaced is not None for sg in segs)
         blocks = self._layout(gray, segs, zh=cjk)
         has_tab = any(b.label == "table" for b in blocks)   # 11-30 PASS2_GATE: an extra table pass only where pass 1 found a table
@@ -1842,6 +2160,8 @@ class Converter:
                     if bl.label == "table":
                         bl.label = "text"
             blocks = _merge_tables(blocks, alt, segs)
+        for i, (tx, wd, wsp, cf) in _cl.items():
+            segs[i].text, segs[i].words, segs[i].wspaced, segs[i].conf = tx, wd, wsp, cf
         t["layout_ms"] = 1000 * (time.perf_counter() - t0)
         _relabel(blocks, segs, layer, gray.shape[0])
         if SEL2_TABLE and getattr(self, "_ocr_geo", None):
@@ -2018,7 +2338,7 @@ class Converter:
                 ids = [c for li, k in zip(sl, keep) if k for c in li]
                 if not ids:
                     continue
-            forms, _ = self.math.read(layer.chars, ids, layer.rules, bl.box)
+            forms, _ = self.math.read(layer.chars, ids, layer.rules, bl.box, display=bl.label == "equation")
             if forms and PROSE_MATH and bl.label != "equation":
                 forms = [f for f in forms if not _prose_form(f, layer.chars, fnt)]
             if forms:
@@ -2074,10 +2394,78 @@ class Converter:
             page.timings["marks_err"] = f"{type(e).__name__}: {e}"[:200]
         page.timings["marks_ms"] = 1000 * (time.perf_counter() - t0)
 
-    def convert(self, path: str, max_pages: int = 0):
+    def convert(self, path: str, max_pages: int = 0, script: str | None = None, text_type: str = "auto", regions=None):
         """Yield (index, Page) for each page of a PDF or a multi-page TIFF (the first `max_pages` when > 0), or
         (0, Page) for another image file.  PDF or image is decided by the file's bytes, not its name; a file that is neither
-        raises ValueError."""
+        raises ValueError.
+
+        Optional hints (12-22), for the lines Myna reads from the image (a PDF's own text layer is used as it is):
+          script     None / "auto" (default: the router decides per line), "latin", "cyrillic", "greek", "cjk", "chinese",
+                     "japanese", "korean", or an Indic / SE-Asian / other script name ("devanagari", "tamil", "arabic",
+                     "hebrew", "khmer", "thai", ...; see route.SCRIPT_HINTS).  Every line is read by that script's reader
+                     and no rescue moves it elsewhere; for a non-Latin script the Latin-only handwriting reader is off.
+          text_type  "auto" (default), "printed" (the handwriting reader is never used) or "handwritten" (every Latin line
+                     is read by the handwriting reader and its reading kept).
+          regions    per-box instructions in the frame of Myna's JSON output: hints, "ignore" and "add" boxes (a path, a
+                     JSON string, a dict or a list; see regions.py).
+        The hints hold for this call only; with the defaults the output is exactly that of a call without them."""
+        from . import regions as _R
+        regs = _R.load(regions)
+        from .route import SCRIPT_HINTS, TEXT_TYPES
+        script = None if script in (None, "", "auto") else str(script).lower()
+        text_type = (text_type or "auto").lower()
+        if script is not None and script not in SCRIPT_HINTS:
+            raise ValueError(f"script={script!r}: use one of auto, " + ", ".join(sorted(SCRIPT_HINTS)))
+        if text_type not in TEXT_TYPES:
+            raise ValueError(f"text_type={text_type!r}: use one of " + ", ".join(TEXT_TYPES))
+        hint = None if script is None and text_type == "auto" else {"script": script, "text_type": text_type}
+        for item in self._convert(path, max_pages, hint, regs):
+            yield item
+
+    def _set_hint(self, hint):
+        if hasattr(self.rec, "hint"):
+            self.rec.hint = hint
+
+    def _convert(self, path: str, max_pages: int, hint, regs=None):
+        try:
+            yield from self._convert_pages(path, max_pages, hint, regs or {})
+        finally:
+            self._set_hint(None)
+
+    def _hinted(self, fn, script, text_type):
+        """fn() run with a hint (regions); the hint is cleared afterwards."""
+        self._set_hint(None if script is None and text_type == "auto" else {"script": script, "text_type": text_type})
+        try:
+            return fn()
+        finally:
+            self._set_hint(None)
+
+    def _read_box(self, gray, k: int = 0):
+        """12-22: a region crop read as the page was (turned k quarters, as the page's own reading turned it; no deskew
+        or turn test of its own), its boxes mapped back to the crop as displayed; when the detector finds no line in
+        it, the box is one line."""
+        H0, W0 = gray.shape
+        g = np.ascontiguousarray(np.rot90(gray, k)) if k else gray
+        p = self.page_from_image(g, upright=True)
+        if not any(sg.text.strip() for sg in p.segs):
+            from .detect import Line
+            h, w = g.shape
+            ln = Line(np.array([[0.0, h / 2.0], [w - 1.0, h / 2.0]], np.float32), 0.5 * h, 1.0,
+                      np.array([0, 0, w, h], np.float32))
+            p = self._finish(g, self.ocr_segments(g, lines=[ln]), "ocr", {})
+        if k:
+            _turn_back(p, k, W0, H0)
+        return p
+
+    def _regions(self, page, rs, reread, image, hint=None):
+        from . import regions as _R
+        h = hint or {}
+        n = _R.apply(page, rs, lambda s, tt: self._hinted(reread, s, tt), image,
+                     lambda g, s, tt: self._hinted(lambda: self._read_box(g, (int(page.rotation) // 90) % 4), s, tt),
+                     default=(h.get("script"), h.get("text_type") or "auto"))
+        page.timings["regions"] = n
+
+    def _convert_pages(self, path: str, max_pages: int, hint, regs):
         if is_pdf(path):
             if _OPEN_DOCS[0] == 0:
                 # pdfium keeps font state across documents (the first document using a font gets other glyph
@@ -2091,11 +2479,21 @@ class Converter:
             try:
                 n = len(pdf)
                 for i in range(n if not max_pages else min(n, max_pages)):
+                    self._set_hint(hint)   # per page: another convert() on this Converter may have run in between
                     page = self.page_from_pdf(pdf, i)
+                    self._set_hint(None)
                     from .pdfpage import PAGE_SIZES
                     sz = PAGE_SIZES.pop((id(pdf), i), None)   # recorded by load_page: no second page load
                     w_pt, h_pt = sz if sz is not None else pdf[i].get_size()   # as displayed; a page turned to read it keeps its scale
                     page.dpi = 72.0 * max(page.width, page.height) / max(w_pt, h_pt, 1e-6)
+                    rs = regs.get(i, []) + regs.get(None, [])
+                    if rs:   # 12-22: user regions (the page is read again for hinted boxes; add boxes from a render)
+                        def _img(pg_=page, i_=i):
+                            bmp = pdf[i_].render(scale=pg_.width / max(w_pt, 1e-6), grayscale=True, draw_annots=True)
+                            g = np.array(bmp.to_numpy(), copy=True); bmp.close()
+                            g = g[..., 0] if g.ndim == 3 else g
+                            return g if g.shape == (int(pg_.height), int(pg_.width)) else cv2.resize(g, (int(pg_.width), int(pg_.height)))
+                        self._regions(page, rs, lambda i_=i: self.page_from_pdf(pdf, i_), _img, hint)
                     if self.marks is not None:
                         self._marks(path, i, page)
                     yield i, page
@@ -2106,8 +2504,13 @@ class Converter:
         dpi = image_dpi(path)
         frames = _tiff_frames(path) or [read_image(path)]   # a multi-page TIFF gives one page per frame
         for i, gray in enumerate(frames[:max_pages] if max_pages else frames):
+            self._set_hint(hint)
             page = self.page_from_image(gray)
+            self._set_hint(None)
             page.dpi = dpi
+            rs = regs.get(i, []) + regs.get(None, [])
+            if rs:   # 12-22: user regions
+                self._regions(page, rs, lambda g_=gray: self.page_from_image(g_), lambda g_=gray: g_, hint)
             if self.marks is not None:
                 self._marks(path, i, page)
             yield i, page
@@ -2115,6 +2518,8 @@ class Converter:
 
 LAYER_FIX = os.environ.get("MYNA_LAYER_FIX", "1") == "1"   # 12-04: _layer_glyph_fixes
 _LIGS = ("ff", "fi", "fl", "ffi", "ffl", "ft", "st")
+LIG_T = os.environ.get("MYNA_LIG_T", "1") == "1"   # 12-22 night: also the t ligatures of Calibri / Carlito / Lato (ti tt tti)
+_LIGS_T = ("ti", "tt", "tti")
 _LIG_CHAR = {"ff": "\ufb00", "fi": "\ufb01", "fl": "\ufb02", "ffi": "\ufb03", "ffl": "\ufb04", "ft": "\ufb05", "st": "\ufb06"}
 _LIG_T1 = {"\x1b": "ff", "\x1c": "fi", "\x1d": "fl", "\x1e": "ffi", "\x1f": "ffl"}
 _SPACING_ACCENT = {"\u00b4": "\u0301", "\u00a8": "\u0308", "\u02c6": "\u0302", "\u02dc": "\u0303",   # spacing modifiers only:
@@ -2292,6 +2697,10 @@ def _ligature_codes(ch) -> None:
         rt = same(i, i + 1) and txt[i + 1].isalpha()
         if not (lt or rt):
             continue
+        if LIG_CASE and ((i > 0 and same(i, i - 1) and txt[i - 1].isdigit()) or (i + 1 < n and same(i, i + 1) and txt[i + 1].isdigit())):
+            continue   # nor does it touch a digit: '50% of' is not '50stof'
+        if LIG_CASE and rt and txt[i + 1].isupper():   # a ligature is lower-case: 'R&D' is not 'RfiD'
+            continue
         a, b = word(i)
         sites.append((i, a, b, lt and rt))
         key = (fnt[i], c)
@@ -2300,9 +2709,13 @@ def _ligature_codes(ch) -> None:
             if w.lower() in _R.VOCAB:
                 votes.setdefault(key, {}).setdefault(g, 0)
                 votes[key][g] += 1
-    pick = {}
+    pick, seen = {}, {}
+    for i, *_ in sites:
+        seen[(fnt[i], txt[i])] = seen.get((fnt[i], txt[i]), 0) + 1
     for key, v in votes.items():
         r = sorted(v.items(), key=lambda kv: -kv[1])
+        if LIG_SHARE and r[0][1] < LIG_SHARE * seen[key]:   # quotes, '%', '&' that happen to complete a word once or twice
+            continue
         if r[0][1] >= 1 and (len(r) == 1 or r[0][1] >= 2 * r[1][1]):
             pick[key] = r[0][0]
     for i, a, b, both in sites:
@@ -2312,6 +2725,234 @@ def _ligature_codes(ch) -> None:
         w = "".join(g if txt[k] == txt[i] else txt[k] for k in range(a, b))
         if both or w.lower() in _R.VOCAB:   # a code at a word's end ('sta!') only when the word it makes is known
             txt[i] = _LIG_CHAR[g]
+    if CODE_UNMAP:
+        # 1.0.1: a code between two letters that no ligature explains, used so at least twice in one font ('va!í' for
+        # 'vaší': a Czech font exporting s-caron as '!'), is an unmapped glyph: the splice reads it from the image
+        left = {}
+        for i, a, b, both in sites:
+            if both and (fnt[i], txt[i]) not in pick and txt[i] in _LIG_PUNCT:
+                left.setdefault((fnt[i], txt[i]), []).append(i)
+        for key, ids in left.items():
+            if len(ids) >= CODE_UNMAP_MIN:
+                for i in ids:
+                    txt[i] = "\x00"
+
+
+# 1.0.1 (A3c): a ligature glyph whose ToUnicode gives only its first letter: one 'f' as wide as 'ff' / 'fi' / 'ffi'
+# ('ofce' for office, the f 2.4 x the font's other f's).  Its width against the same font's median f (per font size)
+# marks it; the one ligature that makes the word a lexicon word is put in.  Non-words only, so sound text is untouched.
+LIG_SHARE = float(os.environ.get("MYNA_LIG_SHARE", "0.34"))   # a code is a ligature when lexicon words explain at least this share of its uses
+LIG_CASE = os.environ.get("MYNA_LIG_CASE", "1") == "1"
+LIG_WIDE = os.environ.get("MYNA_LIG_WIDE", "1") == "1"
+LIG_WIDE_RATIO = 1.3   # an f at least this x its font's median f (width / size)
+LIG_WIDE_MIN = 3       # the font needs this many f's on the page for a median
+_EDGE_P = ".,;:!?()[]{}\"'\u2018\u2019\u201c\u201d"   # punctuation at a word's ends (kept, not checked)
+
+
+def _shares_box(ch, i: int) -> bool:
+    """pdfium split one ligature glyph into several characters ('fi' -> 'f', 'i'): they share its box.  Such an 'f' is
+    already expanded and only looks wide."""
+    j = i + 1
+    if j >= len(ch.text):
+        return False
+    a0, a1 = float(ch.tight[i, 0]), float(ch.tight[i, 2])
+    b0, b1 = float(ch.tight[j, 0]), float(ch.tight[j, 2])
+    ov = min(a1, b1) - max(a0, b0)
+    return ov > 0.5 * max(min(a1 - a0, b1 - b0), 1e-3)
+
+
+def _f_widths(ch, letter: str = "f") -> dict:
+    """font -> median width / size of its lone lowercase 'f' glyphs on this page (fonts with >= LIG_WIDE_MIN of them);
+    an 'f' sharing its box with the next character (an expanded ligature) is left out."""
+    by = {}
+    for i, c in enumerate(ch.text):
+        if c == letter and float(ch.size[i]) > 0 and ch.font and ch.font[i] and not _shares_box(ch, i):
+            by.setdefault(ch.font[i], []).append(float(ch.tight[i, 2] - ch.tight[i, 0]) / float(ch.size[i]))
+    return {f: float(np.median(v)) for f, v in by.items() if len(v) >= LIG_WIDE_MIN}
+
+
+def _wide_f(t: str, ids, ch, fref: dict, letter: str = "f", ligs=_LIGS):
+    """The word with its one over-wide 'f' expanded to the only ligature that makes it a lexicon word, else None."""
+    from . import render as _R
+    for k, i in enumerate(ids):
+        # lowercase only (a capital F is wider than f by design: 'Fender' -> 'Fiender'); an 'f' sharing its box with
+        # the next character is an already expanded ligature ('quanti-fies' -> 'quantiflies')
+        if t[k] != letter or not ch.font or ch.font[i] not in fref or float(ch.size[i]) <= 0 or _shares_box(ch, i):
+            continue
+        if (float(ch.tight[i, 2] - ch.tight[i, 0]) / float(ch.size[i])) < LIG_WIDE_RATIO * fref[ch.font[i]]:
+            continue
+        ok = [g for g in ligs if g[0] == letter and (t[:k] + g + t[k + 1:]).lower() in _R.VOCAB]
+        if len(ok) == 1:
+            g = t[k] + ok[0][1:]
+            return t[:k] + g + t[k + 1:]
+    return None
+
+
+def _wide_t(t: str, ids, ch, tref: dict):
+    """12-22 night: every over-wide 't' of the word (>= LIG_WIDE_RATIO x its font's median t) is a t ligature exported as its
+    first letter ('informaton', 'additonal'): the one expansion of all of them that makes a lexicon word, else None."""
+    from . import render as _R
+    import itertools
+    at = [k for k, i in enumerate(ids) if t[k] == "t" and ch.font and ch.font[i] in tref and float(ch.size[i]) > 0 and not _shares_box(ch, i)
+          and float(ch.tight[i, 2] - ch.tight[i, 0]) / float(ch.size[i]) >= LIG_WIDE_RATIO * tref[ch.font[i]]]
+    if not at or len(at) > 3:
+        return None
+    ok = []
+    for gs in itertools.product(_LIGS_T, repeat=len(at)):
+        x = list(t)
+        for k, g in zip(at, gs):
+            x[k] = g
+        x = "".join(x)
+        if x.lower() in _R.VOCAB:
+            ok.append(x)
+    return ok[0] if len(ok) == 1 else None
+
+
+SUP_FIX = os.environ.get("MYNA_SUP", "1") == "1"
+_SUPD = dict(zip("0123456789", "⁰¹²³⁴⁵⁶⁷⁸⁹"))
+_SUP_MATHF = ("cmmi", "cmsy", "cmex", "cmr", "math", "symbol", "msbm", "msam", "stix", "cambria", "lmmath", "lmmi", "lmsy", "lmex",
+              "txmi", "txsy", "txex", "pxmi", "pxsy", "pxex", "jkpmi", "jkpsy", "jkpex", "xits", "asana", "euler", "eufm", "rsfs", "wasy")
+SUP2 = os.environ.get("MYNA_SUP2", "1") == "1"   # 12-20 PB2 pap_2col: CM roman (cmr) is LaTeX's text font, not math: '1CNC' affiliation marks
+_SUP_MATHF2 = tuple(m for m in _SUP_MATHF if m != "cmr")
+
+
+def _pmedian(v):
+    """np.median of a float list, without numpy's per-call overhead (same float64 arithmetic: middle, or the mean of two)."""
+    s = sorted(v); n = len(s); m = n // 2
+    return s[m] if n % 2 else (s[m - 1] + s[m]) / 2.0
+
+
+def _sup_digits(tsegs, ch) -> None:
+    """12-19: text-layer digits drawn raised and smaller than their segment (footnote markers, exponents: 2029^5, 10^9) become
+    superscript code points, as a reader would see them (ParseBench-2 scores <sup> / superscript digits as separate tokens, so
+    "2024-2029" + raised "5" written "2024-20295" is a wrong number).  Raised = font size <= 0.8 x the segment's median and bottom
+    >= 0.2 x the median above its median baseline.  Segments with a math font are left alone (the math reader owns them); a word is
+    changed only when its text is exactly its characters (no other fix rewrote it)."""
+    txt = ch.text
+    mf = _SUP_MATHF2 if SUP2 else _SUP_MATHF
+    fmath: dict = {}   # 12-21 speed: math-font verdict per font name (was: every character x every name)
+    lists = None
+    for sg in tsegs:
+        if sg.quarter != 0:
+            continue
+        idx = [i for w in sg.words for i in w.chars if not txt[i].isspace() and not ch.invisible[i]]
+        if len(idx) < 4 or not any(txt[i].isdigit() for i in idx):   # 12-21 speed: only a digit can be raised
+            continue
+        if ch.font:
+            hit = False
+            for fn in {ch.font[i] for i in idx}:
+                v = fmath.get(fn)
+                if v is None:
+                    v = fmath[fn] = any(m in (fn or "").lower() for m in mf)
+                if v:
+                    hit = True; break
+            if hit:
+                continue
+        if lists is None:   # 12-21 speed: plain floats once per page (same values as float(np.float32)), not per character
+            lists = (ch.size.tolist(), ch.loose[:, 3].tolist())
+        size_l, bot_l = lists
+        szl = [size_l[i] for i in idx]
+        if min(size_l[i] for i in idx if txt[i].isdigit()) > 0.8 * max(szl):   # med <= max: no digit can be small
+            continue
+        med = _pmedian(szl)
+        normal = [v > 0.8 * med for v in szl]
+        if sum(normal) < 3 or med <= 0:
+            continue
+        base = _pmedian([bot_l[i] for k, i in enumerate(idx) if normal[k]])
+        raised = {i for k, i in enumerate(idx) if not normal[k] and txt[i].isdigit() and base - bot_l[i] >= 0.2 * med}
+        if not raised:
+            continue
+        changed = False
+        for w in sg.words:
+            if not any(i in raised for i in w.chars) or "".join(txt[i] for i in w.chars) != w.text:
+                continue
+            w.text = "".join(_SUPD[txt[i]] if i in raised else txt[i] for i in w.chars)
+            changed = True
+        if changed:
+            sg.text = " ".join(w.text for w in sg.words if w.text)
+
+
+FW_JOIN = os.environ.get("MYNA_FWJOIN", "1") == "1"
+_FW_NUM = set("０１２３４５６７８９．，")
+
+
+def _fw_digit_join(tsegs, ch) -> None:
+    """12-19: full-width digits sit centred in an em-wide box, so the ink gap between two of them looks like a word space to the
+    word splitter ('第１ １条' for 第11条).  Two neighbouring words are joined when the boundary is between full-width digits (or the
+    full-width point / comma) and the second starts at most 1.15 x the font size after the first's last character starts (one em
+    advance, no real space)."""
+    txt = ch.text
+    for sg in tsegs:
+        ws = [w for w in sg.words if w.chars and w.text]
+        changed = False
+        for a, b in zip(ws, ws[1:]):
+            if not a.text or not b.text or a.text[-1] not in _FW_NUM or b.text[0] not in _FW_NUM:
+                continue
+            i, j = a.chars[-1], b.chars[0]
+            if txt[i] != a.text[-1] or txt[j] != b.text[0]:
+                continue
+            size = max(float(ch.size[i]), 1e-3)
+            if 0 <= float(ch.loose[j][0]) - float(ch.loose[i][0]) <= 1.15 * size:
+                b.text = a.text + b.text; b.chars = list(a.chars) + list(b.chars); a.text = ""; a.chars = []
+                changed = True
+        if changed:
+            sg.words = [w for w in sg.words if w.text]
+            sg.text = " ".join(w.text for w in sg.words)
+
+
+LIG_GLYPH = os.environ.get("MYNA_LIG_GLYPH", "1") == "1"   # a ligature glyph proven by lexicon words is that ligature in every word
+LIG_GLYPH_TOL = 0.015   # same font, width / size within this: the same glyph
+
+
+def _ligature_glyphs(tsegs, ch, refs: dict) -> dict:
+    """{(letter, font): [(width / size, ligature or the letter itself)]}: what the page's lexicon words say about each over-wide
+    'f' / 't' glyph.  'benefts' proves its f is 'fi'; an over-wide f inside a correct word proves a plain f."""
+    from . import render as _R
+    ev = {}
+    for sg in tsegs:
+        for w in sg.words if sg.quarter == 0 else ():
+            t = w.text
+            if len(w.chars) != len(t) or any(len(ch.text[c]) != 1 for c in w.chars):
+                continue
+            a, b = len(t) - len(t.lstrip(_EDGE_P)), len(t.rstrip(_EDGE_P))
+            core, ids = t[a:b], w.chars[a:b]
+            if len(core) < 3 or not core.isalpha():
+                continue
+            for letter, ref, ligs in refs:
+                at = [i for k, i in enumerate(ids) if core[k] == letter and _is_wide(ch, i, ref)]
+                if len(at) != 1:
+                    continue
+                if core.lower() in _R.VOCAB:
+                    g = letter
+                else:
+                    k = ids.index(at[0]) if isinstance(ids, list) else list(ids).index(at[0])
+                    ok = [g for g in ligs if g[0] == letter and (core[:k] + g + core[k + 1:]).lower() in _R.VOCAB]
+                    if len(ok) != 1:
+                        continue
+                    g = ok[0]
+                ev.setdefault((letter, ch.font[at[0]]), []).append((float(ch.tight[at[0], 2] - ch.tight[at[0], 0]) / float(ch.size[at[0]]), g))
+    return ev
+
+
+def _is_wide(ch, i: int, ref: dict) -> bool:
+    return bool(ch.font) and ch.font[i] in ref and float(ch.size[i]) > 0 and not _shares_box(ch, i) \
+        and float(ch.tight[i, 2] - ch.tight[i, 0]) / float(ch.size[i]) >= LIG_WIDE_RATIO * ref[ch.font[i]]
+
+
+def _by_glyph(t: str, ids, ch, refs, ev: dict):
+    """The word with every over-wide f / t whose glyph is proven (>= 2 votes, all but a quarter for one ligature) expanded, else None."""
+    out, hit = [], False
+    for k, i in enumerate(ids):
+        g = t[k]
+        for letter, ref, _ in refs:
+            if t[k] == letter and _is_wide(ch, i, ref):
+                x = float(ch.tight[i, 2] - ch.tight[i, 0]) / float(ch.size[i])
+                v = [l for q, l in ev.get((letter, ch.font[i]), ()) if abs(q - x) <= LIG_GLYPH_TOL]
+                top = max(set(v), key=v.count) if v else letter
+                if top != letter and v.count(top) >= 2 and v.count(top) >= 0.75 * len(v):
+                    g, hit = top, True
+        out.append(g)
+    return "".join(out) if hit else None
 
 
 def _dropped_ligatures(tsegs, ch) -> None:
@@ -2321,12 +2962,35 @@ def _dropped_ligatures(tsegs, ch) -> None:
     if not _R.VOCAB:
         return
     txt = ch.text
+    fref = _f_widths(ch) if LIG_WIDE else {}
+    tref = _f_widths(ch, "t") if LIG_WIDE and LIG_T else {}
+    ligs = _LIGS + _LIGS_T if LIG_T else _LIGS
+    refs = [(l, r, g) for l, r, g in (("f", fref, _LIGS), ("t", tref, _LIGS_T)) if r]
+    ev = _ligature_glyphs(tsegs, ch, refs) if LIG_GLYPH and refs else {}
     for sg in tsegs:
         if sg.quarter != 0:
             continue
         changed = False
         for w in sg.words:
             t = w.text
+            if ev and len(w.chars) == len(t) and all(len(txt[c]) == 1 for c in w.chars) and t.strip(_EDGE_P).lower() not in _R.VOCAB:
+                g = _by_glyph(t, w.chars, ch, refs, ev)
+                if g is not None:
+                    w.text = g
+                    changed = True
+                    continue
+            if (fref or tref) and len(w.chars) == len(t) and all(len(txt[c]) == 1 for c in w.chars):
+                a = len(t) - len(t.lstrip(_EDGE_P))
+                b = len(t.rstrip(_EDGE_P))
+                core = t[a:b]
+                if len(core) >= 3 and core.isalpha() and core.lower() not in _R.VOCAB:
+                    wide = _wide_f(core, w.chars[a:b], ch, fref) if fref else None
+                    if wide is None and tref:
+                        wide = _wide_t(core, w.chars[a:b], ch, tref)
+                    if wide is not None:
+                        w.text = t[:a] + wide + t[b:]
+                        changed = True
+                        continue
             if len(t) < 3 or not t.isalpha() or t.lower() in _R.VOCAB or len(w.chars) != len(t):
                 continue
             if any(len(txt[c]) != 1 for c in w.chars):
@@ -2336,12 +3000,31 @@ def _dropped_ligatures(tsegs, ch) -> None:
                 a, b = w.chars[k - 1], w.chars[k]
                 if float(ch.tight[b, 0]) - float(ch.tight[a, 2]) < LIG_GAP * size:
                     continue
-                ok = [g for g in _LIGS if (t[:k] + g + t[k:]).lower() in _R.VOCAB]
+                ok = [g for g in ligs if (t[:k] + g + t[k:]).lower() in _R.VOCAB]
                 if len(ok) == 1:   # one ligature fits: unambiguous
                     g = ok[0].upper() if t[k - 1].isupper() and (k == len(t) or t[k].isupper()) else ok[0]
                     w.text = t[:k] + g + t[k:]
                     changed = True
                     break
+        if LIG_T:   # the missing glyph's gap was taken for a space ('solu on'): neither half is a word, the joined one is
+            k = 0
+            while k + 1 < len(sg.words):
+                w, v = sg.words[k], sg.words[k + 1]
+                x, y = w.text, v.text.rstrip(_EDGE_P)
+                if len(x) >= 2 and x.isalpha() and y.isalpha() and y.islower() and w.chars and v.chars and x.lower() not in _R.VOCAB:
+                    gap = float(ch.tight[v.chars[0], 0]) - float(ch.tight[w.chars[-1], 2])
+                    size = max(float(w.size), 1.0)
+                    ok = [g for g in ligs if (x + g + y).lower() in _R.VOCAB] if LIG_GAP * size <= gap <= 1.2 * size else []
+                    if len(ok) == 1:
+                        w.text = x + ok[0] + v.text
+                        w.chars = list(w.chars) + list(v.chars)
+                        for a_ in ("tight", "loose", "box"):
+                            p_, q_ = getattr(w, a_, None), getattr(v, a_, None)
+                            if p_ is not None and q_ is not None:
+                                setattr(w, a_, np.array([min(p_[0], q_[0]), min(p_[1], q_[1]), max(p_[2], q_[2]), max(p_[3], q_[3])], dtype=np.asarray(p_).dtype))
+                        del sg.words[k + 1]
+                        changed = True
+                k += 1
         if changed:
             sg.text = " ".join(x.text for x in sg.words if x.text)
 
@@ -2438,6 +3121,149 @@ OUTLINE_OCR = os.environ.get("MYNA_OUTLINE_OCR", "1") == "1"
 CIPHER = os.environ.get("MYNA_CIPHER", "1") == "1"   # 12-14: see Converter._cipher_fonts
 CIPHER_CER = float(os.environ.get("MYNA_CIPHER_CER", "0.4"))
 _CIPHER_ODD = set("{}[]`^~_|\\$@#*<>")   # ASCII symbols that rarely sit inside words
+CIPHER_CC = os.environ.get("MYNA_CIPHER_CC", "1") == "1"       # 1.0.1: C0 control codes count as cipher evidence
+CIPHER_INTR = os.environ.get("MYNA_CIPHER_INTR", "1") == "1"   # 1.0.1: ASCII inside Arabic / Hebrew / Indic words
+INTR_RATE, INTR_MIN = 0.02, 5   # intrusions per script letter (sound fonts <= 0.005; broken 0.09-0.12) and at least this many
+CODE_UNMAP = os.environ.get("MYNA_CODE_UNMAP", "1") == "1"     # 1.0.1: unexplained in-word codes are unmapped glyphs
+CODE_UNMAP_MIN = 2
+SPLICE_ALIGN = os.environ.get("MYNA_SPLICE_ALIGN", "1") == "1"   # 1.0.1: fill unmapped glyphs by text alignment
+
+
+def _align_fill(units: list, unm: list, ocr: str):
+    """1.0.1: the OCR text for each unmapped glyph of a line, by aligning the line's known characters with its OCR
+    reading (spaces dropped on both sides): a run of unmapped glyphs takes what the reading has between the matches of
+    its two neighbours.  The reader's frame positions are a few pixels off, so the x-window fill can take a neighbour
+    ('vaaí' for 'vaší'); this cannot.  None when any run is not anchored on both sides by a match or is ambiguous
+    (several glyphs, a different count of characters); the caller then keeps the x-window fill."""
+    if not any(unm) or any(len(u) != 1 for u, m in zip(units, unm) if not m):
+        return None
+    o = [c for c in ocr if not c.isspace()]
+    known = "".join("\x01" if m else u for u, m in zip(units, unm))
+    if known.replace("\x01", "").isspace() or not o:
+        return None
+    from difflib import SequenceMatcher
+    match = {}
+    for a, b, n in SequenceMatcher(None, known, "".join(o), autojunk=False).get_matching_blocks():
+        for k in range(n):
+            match[a + k] = b + k
+    out, i, n = {}, 0, len(known)
+    while i < n:
+        if not unm[i]:
+            i += 1
+            continue
+        j = i
+        while j < n and unm[j]:
+            j += 1
+        if (i > 0 and i - 1 not in match) or (j < n and j not in match) or (i == 0 and j == n):
+            return None
+        lo = match[i - 1] + 1 if i > 0 else 0
+        hi = match[j] if j < n else len(o)
+        seg = "".join(o[lo:hi])
+        if j - i == 1 and len(seg) <= 3:
+            out[i] = seg
+        elif len(seg) == j - i:
+            for k in range(i, j):
+                out[k] = seg[k - i]
+        else:
+            return None
+        i = j
+    return out
+
+
+_INTR_RE = re.compile("[\u0590-\u06FF\u0750-\u077F\uFB1D-\uFDFF\uFE70-\uFEFF\u0900-\u0DFF]")   # = _intr_script
+
+
+def _intr_script(c: str) -> bool:
+    o = ord(c)
+    return 0x0590 <= o <= 0x06FF or 0x0750 <= o <= 0x077F or 0xFB1D <= o <= 0xFDFF or 0xFE70 <= o <= 0xFEFF \
+        or 0x0900 <= o <= 0x0DFF
+
+
+LAYER_CER = float(os.environ.get("MYNA_LAYER_CER", "0.05"))     # 12-22 night: > 0: _script_layer_wrong (non-Latin layer checked against its own OCR)
+LAYER_CONF = float(os.environ.get("MYNA_LAYER_CONF", "0.8"))
+LAYER_SYL = float(os.environ.get("MYNA_LAYER_SYL", "0.015"))   # only layers with >= this share of impossible Indic syllables are checked (0: all)
+CIPHER_OOV = float(os.environ.get("MYNA_CIPHER_OOV", "0"))   # 12-22 night: > 0: fonts with <= this share of lexicon words go to the cipher check
+
+
+@functools.lru_cache(maxsize=4096)
+def _indic_sign(c: str) -> bool:
+    return 0x900 <= ord(c) < 0xE00 and unicodedata.category(c) in ("Mn", "Mc") and "VOWEL SIGN" in unicodedata.name(c, "")
+
+
+def _bad_syllables(t: str) -> float:
+    """Share of the Indic letters of t that are a vowel sign with nothing to carry it (after another vowel sign, or at the
+    start of a word).  Unicode text never has these; a font with a wrong or visual-order character map is full of them."""
+    n = b = 0
+    p = " "
+    for c in t:
+        if 0x900 <= ord(c) < 0xE00:
+            n += 1
+            b += _indic_sign(c) and (_indic_sign(p) or not 0x900 <= ord(p) < 0xE00)
+        p = c
+    return b / n if n >= 40 else 0.0
+
+
+def _w_letter(c: str) -> bool:
+    """A letter / mark of a script the W experts read (Hebrew ... Myanmar, Georgian, Ethiopic, Khmer, Arabic forms)."""
+    o = ord(c)
+    return 0x0590 <= o <= 0x139F and (o < 0x1100 or o >= 0x1200) or 0x1780 <= o <= 0x17FF or 0xFB1D <= o <= 0xFDFF or 0xFE70 <= o <= 0xFEFC
+
+
+CIPHER_LATV = os.environ.get("MYNA_CIPHER_LATV", "1") == "1"   # 12-22: Latin intrusion fonts dropped only when OCR disagrees at the intrusions
+CIPHER_LAT = os.environ.get("MYNA_CIPHER_LAT", "0") == "1"   # 12-20 PB2 3colP: Latin fonts mapping accented capitals to ASCII
+_CODE_FONT = re.compile(r"mono|courier|consol|code|menlo|inconsolata|lucida ?console|typewriter|\btt\b|cmtt", re.I)   # str(x), f(a,b)
+LAT_INTR = set(")(*+%,")   # not the apostrophe (don't, l'homme), not the hyphen
+LAT_INTR_V = set(")(*+%,'")   # 12-22: with OCR verification (CIPHER_LATV) the apostrophe can be checked too
+LAT_MIN, LAT_RATE = int(os.environ.get("MYNA_LAT_MIN", "8")), float(os.environ.get("MYNA_LAT_RATE", "0.004"))
+
+
+def _latin_intrusion_fonts(ch) -> set:
+    """12-20: Latin fonts whose ToUnicode exports some letters as ASCII punctuation (a Czech font: C-caron -> "'",
+    Z-caron -> ')', U-ring -> '(', Y-acute -> '*', S-caron -> '+', R-caron -> ','): such a character between two letters
+    of the same font with no space ('NEPOU)IVEJTE') is an intrusion; >= LAT_MIN of them and >= LAT_RATE per letter make
+    the font a cipher (its text is OCR'd).  Math / TeX fonts are never counted."""
+    t, fn = ch.text, ch.font
+    if not fn:
+        return set()
+    from . import mathread as _MR
+    if _MR.PAGE_MATHY:
+        return set()
+    tot, intr = {}, {}
+    n = len(t)
+    for i in range(n):
+        c = t[i]
+        if len(c) != 1 or ch.invisible[i]:
+            continue
+        if c.isalpha() and ord(c) < 0x250:
+            tot[fn[i]] = tot.get(fn[i], 0) + 1
+        elif c in LAT_INTR and 0 < i < n - 1 and len(t[i - 1]) == 1 and len(t[i + 1]) == 1 and t[i - 1].isalpha() \
+                and t[i + 1].isalpha() and ord(t[i - 1]) < 0x250 and ord(t[i + 1]) < 0x250 and fn[i - 1] == fn[i] == fn[i + 1]:
+            intr[fn[i]] = intr.get(fn[i], 0) + 1
+    return {f for f, k in intr.items() if f and not _is_math_font(f) and not _MR.is_tex_text_font(f) and not _CODE_FONT.search(f)
+            and k >= LAT_MIN and k >= LAT_RATE * tot.get(f, 0)}
+
+
+def _intrusion_fonts(ch) -> set:
+    """1.0.1: Arabic / Hebrew / Indic fonts whose ToUnicode maps some letters to ASCII ('آ(كا' style: letters exported as
+    '(' '/' 'C' '@' inside words).  An ASCII character with letters of the script, in the same font, on both sides is an
+    intrusion; a font with >= INTR_MIN of them and >= INTR_RATE per script letter is a cipher (its text is OCR'd)."""
+    t, fn = ch.text, ch.font
+    if not fn:
+        return set()
+    if not _INTR_RE.search("".join(c for c in t if len(c) == 1)):   # 12-21 speed: no Arabic / Hebrew / Indic letter -> nothing to count
+        return set()
+    tot, intr = {}, {}
+    n = len(t)
+    for i in range(n):
+        c = t[i]
+        if len(c) != 1 or ch.invisible[i]:
+            continue
+        if _intr_script(c):
+            tot[fn[i]] = tot.get(fn[i], 0) + 1
+        elif 0x21 <= ord(c) <= 0x7E and 0 < i < n - 1 and len(t[i - 1]) == 1 and len(t[i + 1]) == 1 \
+                and _intr_script(t[i - 1]) and _intr_script(t[i + 1]) and fn[i - 1] == fn[i] == fn[i + 1]:
+            intr[fn[i]] = intr.get(fn[i], 0) + 1
+    return {f for f, k in intr.items() if f and not _is_math_font(f) and k >= INTR_MIN and k >= INTR_RATE * tot.get(f, 0)}
 OUTLINE_MIN = int(os.environ.get("MYNA_OUTLINE_MIN", "600"))   # glyph-like blobs (half resolution) needed to trigger ...
 OUTLINE_ROWS = int(os.environ.get("MYNA_OUTLINE_ROWS", "8"))   # ... in at least this many text rows (charts / maps have few)
 # (12-14 calibration: finra 4,841 blobs / 35 rows; the 4 false triggers of the first rule <= 337 blobs / <= 4 rows)
@@ -2661,6 +3487,165 @@ INK_SPACE = float(os.environ.get("MYNA_INKSP", "0.15"))   # 12-02: see _ink_arte
 INK_B0, INK_B1 = (float(v) for v in os.environ.get("MYNA_INKB", "0.15,0.8").split(","))
 
 
+FURN_MAXW = int(os.environ.get("MYNA_FURN_MAXW", "0"))   # 12-22: multi-line furniture blocks of >= this many words are text (0 = off; ON cost olmOCR headers_footers -9.2 SIG in gate105)
+UNREAD = float(os.environ.get("MYNA_UNREAD", "0.7"))   # 12-22 night: 0 = off (see _drop_unread)
+UNREAD_BLOCK = os.environ.get("MYNA_UNREAD_BLOCK", "0") == "1"   # judge whole blocks (letter-weighted mean confidence) instead of lines
+UNREAD_HYB = float(os.environ.get("MYNA_UNREAD_HYB", "0.85"))   # > 0: the floor for the OCR lines (pictures) of text-layer pages
+UNREAD_PAGE = float(os.environ.get("MYNA_UNREAD_PAGE", "0.3"))   # a page with more than this share of unread letters is kept whole
+
+
+UNREAD_CJK = float(os.environ.get("MYNA_UNREAD_CJK", "0"))   # >= 0: the floor of lines written mostly in Han / Kana / Hangul
+UNREAD_CJKP = float(os.environ.get("MYNA_UNREAD_CJKP", "0"))   # > 0: a page with this share of such letters has their floor for every line
+UNREAD_LEX = os.environ.get("MYNA_UNREAD_LEX", "1") == "1"   # an unsure line whose words are mostly dictionary words is kept
+_CJK_RE = re.compile(r"[\u3040-\u30ff\u3400-\u9fff\uac00-\ud7af]")
+
+
+COLSPLIT = os.environ.get("MYNA_COLSPLIT", "0") == "1"   # a text block with an empty gutter down its middle is two columns
+
+
+def _split_columns(segs, blocks) -> list:
+    """A paragraph has no gutter: a text block whose lines fall into two stacks of prose side by side (>= 3 lines of >= 3 words
+    each, >= 10 line heights wide, no line crossing the gap, the stacks level with each other) is cut into its columns."""
+    out, todo = [], list(blocks)[::-1]
+    while todo:
+        bl = todo.pop()
+        ix = [i for i in bl.segs if segs[i].text.strip()]
+        if bl.label not in ("text", "heading", "list_item", "list") or bl.html or len(ix) < 6 or any(segs[i].quarter for i in ix):
+            out.append(bl); continue
+        ix.sort(key=lambda i: segs[i].box[0])
+        right, cut = segs[ix[0]].box[2], None
+        for k in range(1, len(ix)):
+            x0 = segs[ix[k]].box[0]
+            if x0 > right and _prose_stacks(segs, ix[:k], ix[k:], x0 - right):
+                cut = k; break
+            right = max(right, segs[ix[k]].box[2])
+        if cut is None:
+            out.append(bl); continue
+        a, b = set(ix[:cut]), set(ix[cut:])
+        for part in (b, a):
+            ks = [i for i in bl.segs if i in part]
+            bb = np.stack([segs[i].box for i in ks])
+            todo.append(replace(bl, segs=ks, box=np.concatenate([bb[:, :2].min(0), bb[:, 2:].max(0)])))
+    return out
+
+
+def _prose_stacks(segs, a, b, gap: float) -> bool:
+    if len(a) < 3 or len(b) < 3:
+        return False
+    med = lambda v: sorted(v)[len(v) // 2]
+    h = med([segs[i].box[3] - segs[i].box[1] for i in a + b])
+    for s in (a, b):
+        if med([segs[i].box[2] - segs[i].box[0] for i in s]) < 10 * h or med([len(segs[i].text.split()) for i in s]) < 3:
+            return False
+    lo = max(min(segs[i].box[1] for i in s) for s in (a, b)); hi = min(max(segs[i].box[3] for i in s) for s in (a, b))
+    return gap >= 0.3 * h and hi - lo >= 2.5 * h
+
+
+def _real_words(text: str) -> bool:
+    """At least 3 words of 3+ letters, and at least half of them in the lexicon (no lexicon: False)."""
+    from . import render as _R
+    ws = [w.lower() for w in re.findall(r"[^\W\d_]{3,}", text)]
+    return bool(_R.VOCAB) and len(ws) >= 3 and 2 * sum(w in _R.VOCAB for w in ws) >= len(ws)
+
+
+def _drop_unread(segs, blocks, floor: float) -> None:
+    """Lines (or whole blocks) outside tables whose best reading stays below `floor` mean confidence are taken out of the
+    text: marks on photos, stamps, logos and seals read as letters.  On a page that is mostly unread (a script without a
+    reader, a very bad scan) the readings are all there is, and nothing is dropped.  Lines with formulas are left alone.
+    A CJK line has its own floor: with thousands of characters to choose from, a line at 60 % is still mostly right."""
+    if UNREAD_CJKP > 0 and UNREAD_CJK >= 0:   # a page written in good part in Han / Kana / Hangul: the floor was set on Latin pages
+        han = sum(len(_CJK_RE.findall(sg.text)) for sg in segs); let = sum(c.isalnum() for sg in segs for c in sg.text)
+        if han >= UNREAD_CJKP * let > 0:
+            floor = UNREAD_CJK
+    fl = lambda sg: UNREAD_CJK if UNREAD_CJK >= 0 and 2 * len(_CJK_RE.findall(sg.text)) >= sum(c.isalnum() for c in sg.text) > 0 else floor
+    n = lambda sg: max(1, sum(not c.isspace() for c in sg.text))
+    cand = [sg for sg in segs if sg.source == "ocr" and sg.text.strip() and "\\" not in sg.text and "<math" not in sg.text]
+    tot, low = sum(map(n, cand)) + sum(n(sg) for sg in segs if sg.source != "ocr"), sum(n(sg) for sg in cand if float(sg.conf) < floor)
+    if not low or low > UNREAD_PAGE * tot:
+        return
+    ok = {id(sg) for sg in cand}
+    for bl in blocks:
+        if bl.label == "table":
+            continue
+        cs = [i for i in bl.segs if id(segs[i]) in ok]
+        if UNREAD_BLOCK:
+            if cs and len(cs) == len(bl.segs) and sum(n(segs[i]) * float(segs[i].conf) for i in cs) < floor * sum(n(segs[i]) for i in cs):
+                bl.segs = []
+        else:
+            bad = {i for i in cs if float(segs[i].conf) < fl(segs[i]) and not (UNREAD_LEX and _real_words(segs[i].text))}
+            if bad:
+                bl.segs = [i for i in bl.segs if i not in bad]
+
+
+JUNK_CONF = float(os.environ.get("MYNA_JUNK_CONF", "0"))   # 12-22 test switch: 0 = off (see _junk_line)
+_JUNK_RE = re.compile(r"[\s0-9oODIl|.,:;\-_=~\[\](){}\'\"*+/\\]+")
+
+
+def _junk_line(sg) -> bool:
+    """12-22: an OCR line read from a pictogram, rule or dotted leader: confidence below JUNK_CONF and nothing but
+    digit-like glyphs (0-9 o O D I l |) and punctuation, with at most 2 real letters ('00000', '22.22', '10 0 0 7]',
+    'o 0 0 D', '--------..---')."""
+    t = sg.text.strip()
+    if sg.source != "ocr" or not t or float(sg.conf) >= JUNK_CONF or not _JUNK_RE.fullmatch(t):
+        return False
+    return sum(c.isalpha() and c not in "oODIl" for c in t) == 0
+
+
+BROKEN_LAYER = float(os.environ.get("MYNA_BROKEN_LAYER", "0.2"))   # 12-22: 0 = off (see _broken_brahmic_layer)
+BROKEN_MIN = 10
+
+
+ACCENT_LAYER = os.environ.get("MYNA_ACCENT_LAYER", "1") == "1"   # 12-22: accent-stripped Latin layers, verified by OCR, are read by OCR
+_STRIPPED = [None]
+
+
+def _accent_stripped_layer(ch) -> set:
+    """12-22: a Latin text layer with its accents stripped (an old OCR layer under a scan: 'reseau', 'equipements'): >= 6
+    of its plain-ASCII words, and >= 2 % of them, are not lexicon words while their accented form is ('réseau')."""
+    from . import render as _R
+    if not _R.VOCAB:
+        return False
+    import re as _re
+    words = [w.lower() for w in _re.findall(r"[A-Za-z]{4,}", "".join(t for t, inv in zip(ch.text, ch.invisible) if not inv))]
+    if len(words) < 60:
+        return False
+    oov = {w for w in set(words) if w not in _R.VOCAB}
+    if len(oov) < 4 or sum(w in oov for w in words) < max(6, 0.02 * len(words)):   # the exact test below cannot pass
+        return set()
+    if _STRIPPED[0] is None:   # once per process: the de-accented spellings of the lexicon's accented words
+        _STRIPPED[0] = {unicodedata.normalize("NFD", w).encode("ascii", "ignore").decode() for w in _R.VOCAB
+                        if not w.isascii() and w.isalpha()}
+    sus = {w for w in words if w not in _R.VOCAB and w in _STRIPPED[0]}
+    k = sum(1 for w in words if w in sus)
+    return sus if (k >= 6 and k >= 0.02 * len(words) and len(sus) >= 4) else set()
+
+
+def _broken_brahmic_layer(ch, gray) -> bool:
+    """12-22: a text layer whose Brahmic word spaces are mostly pdfium's guesses inside drawn clusters: of the generated
+    spaces between two Brahmic letters (>= BROKEN_MIN of them), >= BROKEN_LAYER have their gap columns mostly ink
+    (>= 0.7 of the columns between the two letters' boxes, rows INK_B0-INK_B1 of their band).  Such fonts' glyph boxes
+    are wrong, so the layer's words are split ('ಕ್ಯಾ ನ್ಸರ್'); OCR reads the page instead.  On OPB 1.10.11's 60 W-script
+    layer pages, broken pages measure 0.20-0.47 and every clean or non-Brahmic page <= 0.10."""
+    from .textlines import _is_brahmic
+    if gray is None or gray.ndim != 2:
+        return False
+    t = ch.text; n = len(t); tot = br = 0
+    for i in range(1, n - 1):
+        if t[i] != " " or not ch.generated[i] or not (_is_brahmic(t[i - 1]) and _is_brahmic(t[i + 1])):
+            continue
+        A, B = ch.tight[i - 1], ch.tight[i + 1]
+        y0, y1 = float(min(A[1], B[1])), float(max(A[3], B[3])); h = y1 - y0
+        r0, r1 = int(y0 + INK_B0 * h), int(y0 + INK_B1 * h) + 1
+        x0, x1 = int(A[2]) + 1, int(B[0])
+        tot += 1
+        if x1 - x0 >= 2 and r1 > r0 and float((gray[max(0, r0):r1, max(0, x0):x1] < 160).any(0).mean()) >= 0.7:
+            br += 1
+    return tot >= BROKEN_MIN and br >= BROKEN_LAYER * tot
+
+
+INK_FILL = float(os.environ.get("MYNA_INK_FILL", "0"))   # 12-22 test switch: 0 = off (see _ink_artefact_spaces)
+
+
 def _ink_artefact_spaces(ch, gray) -> set:
     """12-02: spaces pdfium generated between two Brahmic letters of one line where the rendered page shows no word gap:
     the blank-column run nearest the space (rows 15-80 % of the two letters' band, so underlines and marks do not hide it)
@@ -2700,6 +3685,10 @@ def _ink_artefact_spaces(ch, gray) -> set:
                 k += 1
         if best is not None and best[1] < INK_SPACE * s and best[0] < 0.3 * s:
             out.add(i)
+        elif INK_FILL > 0:   # 12-22: the columns between the two letters' boxes are mostly ink (cluster boxes drawn wrong)
+            x0, x1 = int(A[2]) + 1, int(B[0])
+            if x1 - x0 >= 2 and float((gray[max(0, r0):r1, max(0, x0):x1] < 160).any(0).mean()) >= INK_FILL:
+                out.add(i)
     return out
 
 
@@ -3089,6 +4078,31 @@ def _upright_turn(ch, vis: list[int]) -> int:
     return 0
 
 
+def _overlap(box, B: np.ndarray) -> float:
+    """Share of `box` covered by the boxes B (N x 4; overlaps among them counted twice)."""
+    w = np.minimum(B[:, 2], box[2]) - np.maximum(B[:, 0], box[0]); h = np.minimum(B[:, 3], box[3]) - np.maximum(B[:, 1], box[1])
+    return float((np.clip(w, 0, None) * np.clip(h, 0, None)).sum() / max((box[2] - box[0]) * (box[3] - box[1]), 1.0))
+
+
+def _vertical_marks(gray: np.ndarray, read: np.ndarray) -> bool:
+    """Outside the boxes already read, are there SIDE_SCAN_MARKS character-sized marks that join into fewer pieces when
+    smeared down the page than across it (lines of text running up or down)?"""
+    s = cv2.resize(gray, None, fx=0.5, fy=0.5, interpolation=cv2.INTER_AREA)
+    m = (cv2.absdiff(s, np.full_like(s, int(np.median(s)))) > 60).astype(np.uint8)
+    for a in (read / 2).astype(int):
+        m[max(0, a[1] - 2):a[3] + 3, max(0, a[0] - 2):a[2] + 3] = 0
+    n, lab, st, _ = cv2.connectedComponentsWithStats(m, connectivity=8)
+    big = np.maximum(st[:, 2], st[:, 3])
+    ok = (big >= 4) & (big <= 24) & (st[:, 4] >= 5)
+    ok[0] = False
+    if ok.sum() < SIDE_SCAN_MARKS:
+        return False
+    m = ok.astype(np.uint8)[lab]
+    r = int(max(3, 2 * round(float(np.median(big[ok])) * 0.6) + 1))   # a little over one character
+    down, across = (cv2.connectedComponents(cv2.dilate(m, np.ones(k, np.uint8)))[0] for k in ((r, 1), (1, r)))
+    return down <= across
+
+
 def _run_length(lines) -> float:
     """Median length of the detector's lines in units of their height."""
     return float(_fmedian([(ln.box[2] - ln.box[0]) / max(ln.H, 1.0) for ln in lines])) if lines else 0.0
@@ -3207,6 +4221,68 @@ _MATHY = re.compile(r"[_^\\=<>≤≥]")
 PROSE_RELAX = os.environ.get("MYNA_PROSE_RELAX", "1") == "1"   # 12-14 A2: see _prose_form
 
 
+MINSCRIPT = os.environ.get("MYNA_MINSCRIPT", "1") == "1"   # 12-20 PB2: picture / logo junk read as mixed-script soup
+STRAY2 = os.environ.get("MYNA_STRAY2", "0") == "1"         # 12-20 PB2: stray 1-2 character OCR lines
+MINSCRIPT_PAGE, MINSCRIPT_LINE, MINSCRIPT_N = 0.03, 0.30, 3
+
+
+@functools.lru_cache(maxsize=65536)
+def _script_of(ch: str):
+    """A letter's script family (Han / kana together), None for non-letters."""
+    if not ch.isalpha():
+        return None
+    try:
+        w = unicodedata.name(ch).split()[0]
+    except ValueError:
+        return None
+    return "CJK" if w in ("CJK", "HIRAGANA", "KATAKANA", "IDEOGRAPHIC", "HALFWIDTH", "FULLWIDTH") else w
+
+
+def _drop_minor_script(segs: list) -> list:
+    """12-20: OCR lines whose letters are mostly (>= MINSCRIPT_LINE, >= MINSCRIPT_N letters) in scripts that are rare on
+    the page (< MINSCRIPT_PAGE of its letters): photos, logos and textures read as letters of random scripts.  Greek is
+    never treated as rare (math symbols on Latin pages)."""
+    from collections import Counter
+    page = Counter(); per = []
+    for sg in segs:
+        c = Counter(f for f in map(_script_of, sg.text) if f)
+        per.append(c); page.update(c)
+    n = sum(page.values())
+    if not n:
+        return segs
+    rare = {f for f, k in page.items() if k < MINSCRIPT_PAGE * n and f not in ("GREEK", "CYRILLIC")}   # v2: Cyrillic too
+    if not rare:
+        return segs
+    out = []
+    for sg, c in zip(segs, per):
+        if sg.source == "ocr":
+            m = sum(k for f, k in c.items() if f in rare); tot = sum(c.values())
+            if m >= MINSCRIPT_N and m >= MINSCRIPT_LINE * tot:
+                continue
+        out.append(sg)
+    return out
+
+
+_KEEP_SHORT = set("Xx✓✔✗✘☐☑☒■□●•")
+
+
+def _drop_stray_short(segs: list) -> list:
+    """12-20: OCR lines of 1-2 visible characters with no digit (not the page's top or bottom line, not a checkbox mark):
+    stray marks read from pictures, rules and stamps."""
+    ocr = [sg for sg in segs if sg.source == "ocr"]
+    if len(ocr) < 3:
+        return segs
+    top = min(float(sg.box[1]) for sg in segs); bot = max(float(sg.box[3]) for sg in segs)
+    out = []
+    for sg in segs:
+        t = sg.text.replace(" ", "")
+        if (sg.source == "ocr" and 0 < len(t) <= 2 and not any(ch.isdigit() for ch in t) and not (set(t) & _KEEP_SHORT)
+                and float(sg.box[1]) > top + 0.5 and float(sg.box[3]) < bot - 0.5):
+            continue
+        out.append(sg)
+    return out
+
+
 TINY_DROP = os.environ.get("MYNA_TINY_DROP", "0") == "1"
 TINY_H, TINY_CONF = 0.35, 0.7
 
@@ -3250,9 +4326,78 @@ def _prose_form(form, chars, fnt) -> bool:
     return False
 
 
+MATH_TEXT = os.environ.get("MYNA_MATH_TEXT", "1") == "1"   # words between the pieces of one displayed row stand in the formula
+MATH_PAIR = os.environ.get("MYNA_MATH_PAIR", "1") == "1"
+from .mathtree import _join as MT_join
+MATH_JOIN = int(os.environ.get("MYNA_MATH_JOIN", "1"))   # 1: pieces of a displayed equation on one row are one formula; 2: and its rows one aligned block
+_EQ_NO = re.compile(r"^\s*\(?\\?[A-Za-z]?[\d.\-]+[a-z]?\)?\s*$")
+_REL_END = re.compile(r"(=|<|>|\\(le|ge|leq|geq|equiv|approx|sim|simeq|cong|propto|subset|subseteq|to|mapsto|in|times|cdot))\s*$")
+_REL_START = re.compile(r"^(=|<|>|\\(le|ge|leq|geq|equiv|approx|sim|simeq|cong|propto|subset|subseteq|to|mapsto|coloneqq|ll|gg|lesssim|gtrsim)(?![A-Za-z]))")
+
+
+def _between(chars, rest, a, b) -> list:
+    """The text characters standing between two boxes of one row, left to right."""
+    return sorted((c for c in rest if a[2] <= (chars.tight[c][0] + chars.tight[c][2]) / 2 <= b[0]
+                   and min(a[1], b[1]) <= (chars.tight[c][1] + chars.tight[c][3]) / 2 <= max(a[3], b[3])), key=lambda c: chars.tight[c][0])
+
+
+def _join_display(segs: list[Seg], bl, forms: list, chars) -> list:
+    """A displayed equation with wide gaps ('f(x) = 0    for all x') comes from the reader in pieces: pieces level with each
+    other and with no text between them are one formula, in x order."""
+    if len(forms) < 2:
+        return forms
+    own = {c for m, _ in forms for c in m}
+    rest = [c for i in bl.segs for wc in (segs[i].chars or ()) for c in wc if c not in own and not chars.text[c].isspace()]
+    bb = []
+    for m, l in forms:
+        t = np.stack([chars.tight[c] for c in m]); bb.append([float(t[:, 0].min()), float(t[:, 1].min()), float(t[:, 2].max()), float(t[:, 3].max())])
+    order = sorted((k for k in range(len(forms)) if not _EQ_NO.match(forms[k][1])), key=lambda k: bb[k][0])
+    left = [k for k in range(len(forms)) if k not in set(order)]
+    rows = []
+    for k in order:
+        b = bb[k]
+        for r in rows:
+            a = r[1]
+            if b[0] >= a[2] - 1 and min(a[3], b[3]) - max(a[1], b[1]) >= 0.5 * min(a[3] - a[1], b[3] - b[1]) and (MATH_TEXT and len(_between(chars, rest, a, b)) <= 60) or b[0] >= a[2] - 1 and min(a[3], b[3]) - max(a[1], b[1]) >= 0.5 * min(a[3] - a[1], b[3] - b[1]) and not any(
+                    a[2] <= (chars.tight[c][0] + chars.tight[c][2]) / 2 <= b[0] and a[1] <= (chars.tight[c][1] + chars.tight[c][3]) / 2 <= a[3] for c in rest):
+                r[0].append(k); r[1] = [a[0], min(a[1], b[1]), b[2], max(a[3], b[3])]
+                break
+        else:
+            rows.append([[k], b])
+    if MATH_TEXT:
+        out = []
+        for ks, b in rows:
+            mem, tex, p = [], "", None
+            for k in ks:
+                if p is not None:
+                    words = _between(chars, rest, bb[p], bb[k])
+                    if words:
+                        w = "".join((" " if n and chars.tight[c][0] - chars.tight[words[n - 1]][2] > 0.18 * chars.size[c] else "") + chars.text[c] for n, c in enumerate(words))
+                        w = re.sub(r"([#$%&_{}])", r"\\\1", w)
+                        s = float(chars.size[words[0]]) or 10.0
+                        l_, r_ = chars.tight[words[0]][0] - bb[p][2] > 0.8 * s, bb[k][0] - chars.tight[words[-1]][2] > 0.8 * s
+                        tex += ("\\quad" if l_ else "") + "\\text{%s%s%s}" % ("" if l_ else " ", w, "" if r_ else " ") + ("\\quad " if r_ else "")
+                        mem += words
+                    else:
+                        near = bb[k][0] - bb[p][2] < 0.4 * float(max(chars.size[c] for c in forms[k][0]))
+                        tex += " " if near or _REL_START.match(forms[k][1]) or _REL_END.search(forms[p][1]) else "\\quad "
+                tex += forms[k][1]; mem += list(forms[k][0]); p = k
+            out.append((mem, tex, b))
+    else:
+        out = [([c for k in ks for c in forms[k][0]], "".join((" " if _REL_START.match(forms[k][1]) or _REL_END.search(forms[p][1]) else "\\quad ") + forms[k][1] if n else forms[k][1]
+                                                              for n, (p, k) in enumerate(zip([None] + ks, ks))), b) for ks, b in rows]
+    out.sort(key=lambda f: f[2][1])
+    if MATH_JOIN >= 2 and len(out) > 1 and not rest:
+        out = [([c for m, _, _ in out for c in m], "\\begin{aligned}" + "\\\\ ".join(
+            ("&" if k == 0 or _REL_START.match(l) else "&\\quad ") + l for k, (_, l, _) in enumerate(out)) + "\\end{aligned}", None)]
+    return [(m, l) for m, l, _ in out] + [forms[k] for k in left]
+
+
 def _apply_math(segs: list[Seg], bl, forms: list, chars, display: bool) -> None:
     """Rewrite a block's segments with its formulas: each formula as LaTeX between $ ($$ in an
     equation block) where its first character comes in reading order; its other characters dropped."""
+    if display and MATH_JOIN:
+        forms = _join_display(segs, bl, forms, chars)
     owner = {c: k for k, (m, _) in enumerate(forms) for c in m}
     done: set[int] = set()
     d = "$$" if display else "$"
@@ -3272,7 +4417,10 @@ def _apply_math(segs: list[Seg], bl, forms: list, chars, display: bool) -> None:
                     buf += chars.text[c]
                 elif k not in done:
                     done.add(k)
-                    buf += f"{d}{forms[k][1]}{d}"
+                    if MATH_PAIR and buf.endswith(d) and d == "$" and not chars.text[c].isspace():
+                        buf = MT_join([buf[:-1], forms[k][1]]) + d   # touching formulas are one: '$a$$b$' opens a display
+                    else:
+                        buf += f"{d}{forms[k][1]}{d}"
             if buf:
                 words.append(buf)
         s.text = " ".join(words)
@@ -3406,3 +4554,251 @@ def _merge_tables(blocks, alt, segs) -> list:
 def _ideograph(c: str) -> bool:
     o = ord(c)
     return 0x3040 <= o <= 0x30FF or 0x3400 <= o <= 0x9FFF or 0xF900 <= o <= 0xFAFF or 0x20000 <= o <= 0x2FA1F
+
+
+MARGINNUM = os.environ.get("MYNA_MARGINNUM", "1") == "1"   # 12-20 plan 1D (margin line numbers)
+_INT_RE = re.compile(r"^\d{1,4}$")
+
+
+def _margin_numbers(segs, blocks, W) -> list:
+    """12-20 plan 1D: bare-integer segments in a vertically aligned column in the outer 15 % of the page, >= 5 of them,
+    mostly increasing top to bottom in steps of 1 or 5, outside tables -> moved out of their blocks into one
+    page_furniture block (line numbers of pleadings / manuscripts / code listings were read as part of the prose)."""
+    in_tab = {i for bl in blocks if bl.label == "table" for i in bl.segs}
+    cand = [i for i, sg in enumerate(segs) if i not in in_tab and _INT_RE.match(sg.text.strip())
+            and (float(sg.box[2]) <= 0.15 * W or float(sg.box[0]) >= 0.85 * W)]
+    best = []
+    for side in ("L", "R"):
+        c = [i for i in cand if (float(segs[i].box[2]) <= 0.15 * W) == (side == "L")]
+        if len(c) < 5:
+            continue
+        xc = np.array([(float(segs[i].box[0]) + float(segs[i].box[2])) / 2 for i in c])
+        med = float(np.median(xc))
+        c = [i for i, x in zip(c, xc) if abs(x - med) <= 0.02 * W]
+        if len(c) < 5:
+            continue
+        c.sort(key=lambda i: float(segs[i].box[1]))
+        v = [int(segs[i].text.strip()) for i in c]
+        steps = [b - a for a, b in zip(v, v[1:])]
+        if sum(d in (1, 5) for d in steps) < 0.8 * len(steps):
+            continue
+        # line numbers mark every line at a steady pitch (agenda / section numbers sit at irregular gaps)
+        ys = [float(segs[i].box[1]) for i in c]
+        g = np.array([(y2 - y1) / d for y1, y2, d in zip(ys, ys[1:], steps) if d in (1, 5)])
+        if len(g) < 4 or float(np.std(g) / max(np.mean(g), 1e-6)) > 0.25:
+            continue
+        if len(c) < 8:   # 12-20 review: >= 8 numbered lines (a split 5-item list / table index column is shorter)
+            continue
+        # 12-20 review: a clear gutter to the text on the same row, and that text mostly wrapped prose (>= 30 % of rows
+        # start lowercase) - not a list's capitalised items or a borderless table's rows
+        num = set(c); gaps, low, rows = [], 0, 0
+        for i in c:
+            y0, y1 = float(segs[i].box[1]), float(segs[i].box[3]); cw = max(float(segs[i].box[2] - segs[i].box[0]) / max(len(segs[i].text.strip()), 1), 1.0)
+            row = [sg for j, sg in enumerate(segs) if j not in num and min(y1, float(sg.box[3])) - max(y0, float(sg.box[1])) > 0.5 * (y1 - y0)]
+            if side == "L":
+                row = [sg for sg in row if float(sg.box[0]) > float(segs[i].box[2])]
+                if row:
+                    nb = min(row, key=lambda sg: float(sg.box[0])); gaps.append((float(nb.box[0]) - float(segs[i].box[2])) / cw)
+            else:
+                row = [sg for sg in row if float(sg.box[2]) < float(segs[i].box[0])]
+                if row:
+                    nb = max(row, key=lambda sg: float(sg.box[2])); gaps.append((float(segs[i].box[0]) - float(nb.box[2])) / cw)
+            if row:
+                rows += 1; t = nb.text.lstrip()
+                low += bool(t) and t[0].islower()
+        if rows < 5 or float(np.median(gaps)) < 1.5 or low < 0.3 * rows:
+            continue
+        if len(c) > len(best):
+            best = c
+    if not best:
+        return blocks
+    take = set(best)
+    for bl in blocks:
+        if bl.label != "table":
+            bl.segs = [i for i in bl.segs if i not in take]
+    blocks = [bl for bl in blocks if bl.segs or bl.label in ("table", "figure") or bl.html]
+    bx = np.array([segs[i].box for i in best], np.float32)
+    box = np.array([bx[:, 0].min(), bx[:, 1].min(), bx[:, 2].max(), bx[:, 3].max()], np.float32)
+    blocks.append(Block(label="page_furniture", segs=best, box=box, html=""))   # html "": layout only, not in the page text
+    return blocks
+
+
+CODEBLK = os.environ.get("MYNA_CODEBLK", "0") == "1"   # 12-20 plan 1D (code blocks); off until gated on its own
+_CODE_PUNCT = set("{}();=<>[]")
+_CODE_END = ("{", "}", ";", ")", ":")
+_CODE_OPS = ("=>", "::", "==", "!=")
+_CODE_SYN = re.compile(r"[;{}]|=>|::|==|!=|\b[A-Za-z_][\w.\[\]]*\s*=[^=]")   # 12-20 review: assignment / statement syntax
+_CODE_FONT2 = re.compile(r"mono|monl|nimbusmon|courier|consol|code|menlo|inconsolata|lucida ?console|typewriter|\btt\b|cmtt", re.I)
+
+
+def _code_blocks(segs, blocks, layer) -> None:
+    """12-20 plan 1D: code listings.  Runs of vertically adjacent text / list / heading blocks sharing a left edge (within
+    one character) and not clearly proportional block by block are judged as a whole (layout cuts a listing into
+    comment 'headings' and 2-line list items): >= 3 lines, monospaced (text layer: >= 60 % of characters in a monospace
+    font; OCR: word advance width / letter CV <= 0.12 over >= 5 words), code punctuation { } ( ) ; = < > [ ] >= 4 % and
+    letters >= 30 % of its characters, lines indented on a character grid -> one 'code' block, <pre> with indentation."""
+    import html as _html
+    fnt = layer.chars.font if layer is not None and getattr(layer, "chars", None) is not None else None
+
+    def adv_of(lines):
+        return [float(b[2] - b[0]) / len(t) for sg in lines for b, t in sg.words if len(t) >= 3 and float(b[2] - b[0]) > 0]
+
+    def cv(a):
+        return float(np.std(a) / max(np.mean(a), 1e-6))
+
+    cand = []
+    for k, bl in enumerate(blocks):
+        if bl.label not in ("text", "list", "heading") or not bl.segs:
+            continue
+        a = adv_of([segs[i] for i in bl.segs])
+        if len(a) >= 3 and cv(a) > 0.15:
+            continue   # clearly proportional type
+        cand.append(k)
+    cand.sort(key=lambda k: float(blocks[k].box[1]))
+    runs = []   # 12-20 review: several open runs (two-column pages); indented continuations join (left edge within
+    for k in cand:   # -1.5 .. +12 characters of the run's edge, horizontal overlap with the run)
+        b = blocks[k]; placed = False
+        for run in runs:
+            p = blocks[run[-1]]
+            lh = float(np.median([float(segs[i].box[3] - segs[i].box[1]) for i in p.segs]))
+            unit = float(np.median(adv_of([segs[i] for i in p.segs]) or [lh * 0.6]))
+            rx0 = min(float(blocks[j].box[0]) for j in run); rx1 = max(float(blocks[j].box[2]) for j in run)
+            if (-0.5 * lh <= float(b.box[1]) - float(p.box[3]) <= 2.0 * lh and min(rx1, float(b.box[2])) - max(rx0, float(b.box[0])) > 0
+                    and rx0 - 1.5 * unit - 1 <= float(b.box[0]) <= rx0 + 12 * unit):
+                run.append(k); placed = True
+                break
+        if not placed:
+            runs.append([k])
+    drop = set()
+    for ks in runs:
+        lines_i = sorted({i for k in ks for i in blocks[k].segs}, key=lambda i: (float(segs[i].box[1]), float(segs[i].box[0])))
+        if len(lines_i) < 3:
+            continue
+        lines = [segs[i] for i in lines_i]
+        vis = [c for sg in lines for c in sg.text if not c.isspace()]
+        if len(vis) < 20 or sum(c in _CODE_PUNCT for c in vis) < 0.04 * len(vis) or sum(c.isalpha() for c in vis) < 0.3 * len(vis):
+            continue
+        # 12-20 review: real code operators on >= 40 % of lines (parentheses alone are prose / metadata notes)
+        if sum(bool(_CODE_SYN.search(sg.text)) for sg in lines) < 0.4 * len(lines):
+            continue
+        adv = adv_of(lines)
+        if fnt is not None and all(sg.source == "text" for sg in lines) and any(sg.chars for sg in lines):
+            ids = [c for sg in lines for wc in sg.chars for c in wc]
+            if not ids or sum(bool(_CODE_FONT2.search(fnt[c] or "")) for c in ids) < 0.6 * len(ids) or not adv:
+                continue
+        elif len(adv) < 5 or cv(adv) > 0.12:
+            continue
+        unit = float(np.median(adv)); x0 = min(float(sg.box[0]) for sg in lines)
+        ind = [(float(sg.box[0]) - x0) / unit for sg in lines]
+        if sum(abs(v - round(v)) <= 0.25 for v in ind) < 0.8 * len(ind) or max(ind) > 16.5:   # > 16 spaces: table columns
+            continue
+        code = "\n".join(" " * int(round(v)) + sg.text.strip() for v, sg in zip(ind, lines))
+        first = blocks[ks[0]]
+        first.label = "code"; first.segs = lines_i; first.html = "<pre>" + _html.escape(code) + "</pre>"
+        first.box = np.array([min(float(blocks[k].box[0]) for k in ks), min(float(blocks[k].box[1]) for k in ks),
+                              max(float(blocks[k].box[2]) for k in ks), max(float(blocks[k].box[3]) for k in ks)], np.float32)
+        drop |= set(ks[1:])
+    if drop:
+        blocks[:] = [bl for k, bl in enumerate(blocks) if k not in drop]
+
+
+VECCHART = os.environ.get("MYNA_VECCHART", "1") == "1"   # 12-20 plan 6: de-render vector charts into data tables
+
+
+VECCHART_OCR = os.environ.get("MYNA_VECCHART_OCR", "0") == "1"   # 12-20: OCR the axis strips of a chart whose labels are glyph outlines
+
+
+VECCHART_RASTER = os.environ.get("MYNA_VECCHART_RASTER", "1") == "1"   # 12-21 night: flat-colour chart IMAGES on text-layer pages (colour segmentation + OCR)
+
+
+VECCHART_GLYPHOCR = os.environ.get("MYNA_VECCHART_GLYPHOCR", "1") == "1"   # 12-21 night: OCR the empty label strips of a CONFIRMED chart only (coloured bars of varying length / a coloured data line; +-45 degree category labels too)
+
+
+VECCHART_KEEPSMART = os.environ.get("MYNA_VECCHART_KEEPSMART", "0") == "1"   # 12-21 night (OFF: e3 -0.3, the layout table was often the better reading, 83 pages): a chart table whose values are >= 90 % printed data labels replaces the layout's table (both tables = every point repeated)
+
+
+VECCHART_KEEP = os.environ.get("MYNA_VECCHART_KEEP", "1") == "1"   # 12-20: a confident chart over a layout table is added after it (measured better than replacing it: PB2 charts 32.85 vs 32.09, no layout table lost on table pages); "0" = replace
+
+
+def _cover(a, b) -> float:
+    """Share of box b (pixels) inside box a."""
+    w = max(0.0, min(float(a[2]), float(b[2])) - max(float(a[0]), float(b[0])))
+    h = max(0.0, min(float(a[3]), float(b[3])) - max(float(a[1]), float(b[1])))
+    return w * h / max(float(b[2] - b[0]) * float(b[3] - b[1]), 1.0)
+
+
+def _vector_charts(page, pdf_page, gray=None, conv=None) -> None:
+    """Each vector chart on the page (vchart.charts_page) -> a table block (its data: categories x series) placed after the
+    blocks above it; the page is re-rendered when one is added.  With gray + conv, a chart without a value axis gets its
+    axis / category strips read by OCR (labels drawn as outlined glyphs have no text).  The rendered image starts at the
+    CropBox corner; path / text coordinates are PDF user space (x = left + px / s, y = top - py / s)."""
+    import html as _html
+    from . import vchart
+    cb = [float(v) for v in pdf_page.get_cropbox()]
+    ocr = None
+    if (VECCHART_OCR or VECCHART_GLYPHOCR) and gray is not None and conv is not None:
+        from .vchart_ocr import make_ocr
+        ocr = make_ocr(gray, cb, DPI, conv.ocr_segments)
+    cl, ct, s = cb[0], cb[3], DPI / 72.0
+    tabs = [bl.box for bl in page.blocks if bl.label == "table"]
+    skip = [(cl + float(t[0]) / s, ct - float(t[3]) / s, cl + float(t[2]) / s, ct - float(t[1]) / s) for t in tabs]   # pixels -> PDF
+    try:
+        tbs = vchart.charts_page(pdf_page, ocr, skip, strict=not VECCHART_OCR)
+    except Exception:   # noqa: BLE001  (a malformed drawing: no chart table, never a failed page)
+        return
+    if VECCHART_RASTER and gray is not None and conv is not None:   # 12-21 night: flat-colour chart images
+        try:
+            from . import vchart_raster
+            if ocr is None:
+                from .vchart_ocr import make_ocr
+                ocr = make_ocr(gray, cb, DPI, conv.ocr_segments)
+            tbs = list(tbs) + vchart_raster.raster_charts(pdf_page, conv.ocr_segments, ocr, skip, gray=gray, dpi=DPI)
+        except Exception:   # noqa: BLE001
+            pass
+    if not tbs:
+        return
+    added = False; mine = set()   # chart blocks added here (never replaced by a later chart)
+    conv_tabs = {id(bl) for bl in page.blocks if bl.label == "table"}   # layout tables (a chart may turn one into a figure)
+    for tb in tbs:
+        x0, y0, x1, y1 = tb["box"]
+        box = np.array([(x0 - cl) * s, (ct - y1) * s, (x1 - cl) * s, (ct - y0) * s], np.float32)
+        ab = max(float(box[2] - box[0]) * float(box[3] - box[1]), 1.0)
+        def _ov(t):
+            return (max(0.0, min(float(box[2]), float(t[2])) - max(float(box[0]), float(t[0])))
+                    * max(0.0, min(float(box[3]), float(t[3])) - max(float(box[1]), float(t[1])))
+                    >= 0.3 * min(ab, max(float(t[2] - t[0]) * float(t[3] - t[1]), 1.0)))
+        k = None
+        if tb.get("over_table"):   # a confident chart the layout read as a table: the chart table replaces that table
+            hit = [i for i, bl in enumerate(page.blocks) if (bl.label == "table" or id(bl) in conv_tabs) and _ov(bl.box)]
+            if hit and VECCHART_KEEP and not (VECCHART_KEEPSMART and tb.get("labshare", 0.0) >= 0.9):   # keep the layout's reading; that block IS the chart: a figure holding both tables
+                blk = page.blocks[hit[0]]
+                e = _html.escape
+                h2 = "<table>\n<tr>" + "".join(f"<th>{e(c)}</th>" for c in tb["head"]) + "</tr>\n" + "".join(
+                    "<tr>" + "".join(f"<td>{e(c)}</td>" for c in r) + "</tr>\n" for r in tb["rows"]) + "</table>"
+                if blk.label == "table" and blk.html is None:
+                    blk.html = ""
+                blk.label = "figure"; blk.html = (blk.html + "\n" if blk.html else "") + h2
+                mine.add(id(blk)); added = True
+                continue
+            elif hit:
+                k = hit[0]
+                page.blocks[:] = [bl for i, bl in enumerate(page.blocks) if i not in set(hit)]
+        elif any(_ov(t) for t in tabs):
+            continue   # the layout already found a table here (shaded table rows are not a chart)
+        e = _html.escape
+        # no title line: the caption is already page text; a copy would be repeated text
+        h = "<table>\n<tr>" + "".join(f"<th>{e(c)}</th>" for c in tb["head"]) + "</tr>\n" + "".join(
+            "<tr>" + "".join(f"<td>{e(c)}</td>" for c in r) + "</tr>\n" for r in tb["rows"]) + "</table>"
+        # 12-21: a chart is a picture whose content is its data table - a figure block carrying the table (layout grading
+        # reads a chart as Picture; a separate table box there cost PB2 layout 75.07 -> 74.58).  A layout figure block
+        # already covering the chart takes the table; else a new figure block goes in.
+        fig = next((bl for bl in page.blocks if bl.label == "figure" and not bl.html and id(bl) not in mine and _cover(bl.box, box) >= 0.5), None)
+        if fig is not None:
+            fig.html = h; mine.add(id(fig)); added = True
+            continue
+        if k is None:
+            k = next((i for i, bl in enumerate(page.blocks) if float(bl.box[1]) > float(box[3])), len(page.blocks))
+        nb = Block(label="figure", segs=[], box=box, html=h); mine.add(id(nb))
+        page.blocks.insert(k, nb); added = True
+    if added:
+        page.html = page_html(page)

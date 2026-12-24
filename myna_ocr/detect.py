@@ -144,7 +144,10 @@ def _decode_native(lib, idx, hh, px, cy, sc, min_area):
 DET_HYST = float(__import__("os").environ.get("MYNA_DET_HYST", "0.3"))
 
 
-def decode(out, thresh=0.5, min_area=3, join=True):
+MIN_AREA = int(__import__("os").environ.get("MYNA_DET_MINAREA", "3"))   # 12-23: cells a line needs in the detector's map (a lone digit has 1-3)
+
+
+def decode(out, thresh=0.5, min_area=MIN_AREA, join=True):
     prob = 1.0 / (1.0 + np.exp(-out[0]))
     mask = (prob > thresh).astype(np.uint8)
     if DET_HYST > 0:   # 12-16 arm N: per-row hysteresis - a seed run grows along its row through prob > DET_HYST (vectorised)
@@ -236,7 +239,10 @@ def decode(out, thresh=0.5, min_area=3, join=True):
     return lines
 
 
-def _join(lines, gap=1.0, dy=0.3, dh=0.35):
+JOIN_GAP = float(__import__("os").environ.get("MYNA_DET_JOIN", "0.45"))   # 12-23: pieces of a line are joined over gaps up to this x line height
+
+
+def _join(lines, gap=JOIN_GAP, dy=0.3, dh=0.35):
     lines = sorted(lines, key=lambda t: t[0][0, 0])
     used = [False] * len(lines)
     sx = [t[0][0, 0] for t in lines]
@@ -332,6 +338,20 @@ class _OVSession:
 
 
 DET_EXTRA = os.environ.get("MYNA_DET_EXTRA", "1") == "1"   # 11-29: large-type and light-on-dark passes (Detector._extra)
+DET_MERGE = os.environ.get("MYNA_DET_MERGE", "1") == "1"   # 1.0.1: pieces of a large / light line give way to it
+
+
+def _piece(a, e) -> bool:
+    """Box a is a piece of line box e: at least 70 % of a lies inside e and a spans at most 60 % of e's width (a
+    fragment of a title or of a light-on-dark line found at the page scale; a tight box on bold white type has a bright
+    median, so the ground test alone keeps it)."""
+    iw = min(a[2], e[2]) - max(a[0], e[0]); ih = min(a[3], e[3]) - max(a[1], e[1])
+    if iw <= 0 or ih <= 0:
+        return False
+    aa = max((a[2] - a[0]) * (a[3] - a[1]), 1.0)
+    return iw * ih >= 0.7 * aa and (a[2] - a[0]) <= 0.6 * (e[2] - e[0])
+
+
 BIG_MAX_LINES = 60     # the large-type pass runs on pages with fewer lines than this
 BIG_H = 2.0 * TARGET_H  # ... and keeps lines this tall (detector pixels at the page scale) or taller
 DARK_SHARE = 0.15      # the light-on-dark pass runs on pages with at least this share of dark pixels
@@ -407,8 +427,10 @@ class Detector:
             l2, s2 = self._at(gray, max(INPUT_MULTIPLE, DET_LONG // 2))
             for ln in self._lines(l2, s2, gray.shape, 0, 0):
                 if ln.H * s >= BIG_H:
-                    # lines under it much shorter than it are its fragments (or stray marks): it replaces them
-                    base = [b for b in base if not (over(b.box, ln.box) and b.H < 0.6 * ln.H)]
+                    # lines under it much shorter than it are its fragments (or stray marks): it replaces them.
+                    # 1.0.1 (DET_MERGE): also pieces of it -- base lines inside its box covering well under its width,
+                    # however tall (a giant title cut into partial boxes at the page scale)
+                    base = [b for b in base if not (over(b.box, ln.box) and (b.H < 0.6 * ln.H or (DET_MERGE and _piece(b.box, ln.box))))]
                     boxes = [b.box for b in base] + [a.box for a in add]
                     if free(ln.box):
                         add.append(ln); boxes.append(ln.box)
@@ -426,7 +448,8 @@ class Detector:
                 def over(a, e):
                     iw = min(a[2], e[2]) - max(a[0], e[0]); ih = min(a[3], e[3]) - max(a[1], e[1])
                     return iw > 0 and ih > 0 and iw * ih >= 0.3 * max(min((a[2] - a[0]) * (a[3] - a[1]), (e[2] - e[0]) * (e[3] - e[1])), 1.0)
-                base = [ln for ln in base if not (ground(ln.box) < 128 and any(over(ln.box, L.box) for L in light))]
+                base = [ln for ln in base if not (any(over(ln.box, L.box) for L in light)
+                                                  and (ground(ln.box) < 128 or (DET_MERGE and any(_piece(ln.box, L.box) for L in light))))]
                 boxes = [ln.box for ln in base] + [ln.box for ln in add]
                 for ln in light:
                     if free(ln.box):
@@ -468,6 +491,8 @@ GUTTER_SHARE = 0.8    # share of the lines over an x position that must be blank
 GUTTER_LINES = 6      # and at least this many of them
 GUTTER_MINLINE = 12   # only lines at least this many line heights long can be joined columns
 GUTTER_MINCOL = 6     # and each side of a cut is at least this many line heights (a column, not a word)
+GUTTER_PAIR = __import__("os").environ.get("MYNA_GUTTER_PAIR", "1") == "1"   # rows the detector already split vote for the gutter too
+GUTTER_PAIRW = 4.0    # ... when the gap between the two lines is at most this many line heights
 GUTTER_MAXW = 0.2      # gutter runs wider than this share of the page width are not gutters
 
 
@@ -530,6 +555,21 @@ def inked_between(m, p, q):
     return bool(inked[max(0, int(p) - x0): max(0, int(q) - x0)].any())
 
 
+def _pair_votes(lines, span, gap):
+    """Two neighbouring lines on one row, each as long as a column line, show the gutter between them: one vote for that gap."""
+    b = np.array([ln.box for ln in lines], np.float32); h = np.array([ln.H for ln in lines], np.float32)
+    cy = np.array([float(_fmedian(ln.centre[:, 1])) for ln in lines], np.float32)
+    ok = b[:, 2] - b[:, 0] >= GUTTER_MINCOL * h
+    for i in np.flatnonzero(ok):
+        d = b[:, 0] - b[i, 2]
+        near = np.flatnonzero((d >= GUTTER_GAP * h[i]) & (d <= GUTTER_PAIRW * h[i]) & (np.abs(cy - cy[i]) < 0.5 * h[i]))
+        if len(near):
+            j = near[np.argmin(d[near])]
+            if ok[j]:
+                x0, x1 = int(max(0, b[i, 2])), int(min(len(span), b[j, 0]))
+                span[x0:x1] += 1; gap[x0:x1] += 1
+
+
 def split_gutters(gray, lines):
     """Cut detected lines at column gutters.  On tight two-column scans (narrow gutter, baselines level across it)
     the detector can join a left- and a right-column line into one, which mixes the columns and garbles the read.
@@ -562,6 +602,8 @@ def split_gutters(gray, lines):
         masks.append((x0, x1, g, inked))
         span[x0:x1] += 1
         gap[x0:x1] += g
+    if GUTTER_PAIR:
+        _pair_votes(lines, span, gap)
     gut = (span >= GUTTER_LINES) & (gap >= GUTTER_SHARE * np.maximum(span, 1))
     gut[: int(0.15 * W)] = False
     gut[int(0.85 * W):] = False

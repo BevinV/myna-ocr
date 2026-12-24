@@ -55,6 +55,12 @@ class Page:
     shrike_raw: object = None   # 12-14: pdfium's raw per-char answers (unturned, unrotated pages), reused by _marks
     math_boxes: object = None   # 12-14: tight boxes (pixels) of the layer's math-font glyphs, for the marks filter
 
+    @property
+    def markdown(self) -> str:
+        """12-22: this page as Markdown (headings '#', lists, tables kept as HTML, $..$ math kept; see markdown.py)."""
+        from .markdown import html_to_markdown
+        return html_to_markdown(self.html)
+
 
 def union(boxes) -> np.ndarray:
     """The box [x0, y0, x1, y1] covering all `boxes`."""

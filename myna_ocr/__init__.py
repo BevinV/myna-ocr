@@ -8,7 +8,7 @@
 Command line: python -m myna_ocr.cli --help.  Converter is imported on first use, so that importing a
 submodule (training code: myna_ocr.recmodel, myna_ocr.wordgraph, ...) does not load the whole pipeline.
 """
-__version__ = "0.1.0"
+__version__ = "1.1.0"
 __all__ = ["Converter", "__version__"]
 
 

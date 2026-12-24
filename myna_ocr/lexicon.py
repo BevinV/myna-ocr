@@ -392,6 +392,10 @@ class Lexicon:
                     tab = self.tables(blank, topv, topi, a, b)
                     orig = self.forward(tab, [k for k, _ in em[i:j]])
                     best = self.search(tab)
+                only = getattr(self, "only_script", None)   # 12-22: convert(script=...) keeps replacements in that script
+                if best and only is not None:   # a replacement may not change the word's script (a Latin word stays Latin)
+                    keep = only if (only == "latin" or not _script_ok(w, "latin") or _all_look(w, only)) else "latin"
+                    best = [b_ for b_ in best if _script_ok(b_[0], keep)]
                 if best:
                     cw, cs = best[0]
                     lw, lc = (w.lower(), cw.lower()) if self.latin else (w, cw)
@@ -407,6 +411,21 @@ class Lexicon:
 
 
 CURSIVE_TWINS = {frozenset(p) for p in ("ec", "nu", "nr", "uv", "ao", "ad", "li", "lt", "hb")}
+
+
+_LOOK = {"cyrillic": set("ABCEHKMOPTXYaceopxy"), "greek": set("ABEHIKMNOPTXYZov")}
+
+
+def _all_look(word: str, script: str) -> bool:
+    """12-22: every letter a Latin look-alike of `script` (a Cyrillic word read as Latin: 'COK', 'pek')."""
+    let = [c for c in word if c.isalpha()]
+    return bool(let) and all(c in _LOOK.get(script, ()) for c in let)
+
+
+def _script_ok(word: str, script: str) -> bool:
+    """12-22: every letter of word in script ("latin" < U+0250, "cyrillic" U+0400-052F, "greek" U+0370-03FF / U+1F00-1FFF)."""
+    rng = {"latin": ((0x41, 0x24F),), "cyrillic": ((0x400, 0x52F),), "greek": ((0x370, 0x3FF), (0x1F00, 0x1FFF))}[script]
+    return all(any(a <= ord(c) <= b for a, b in rng) for c in word if c.isalpha())
 
 
 def _cursive_twin(w, cw):

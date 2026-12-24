@@ -856,10 +856,11 @@ MAX_PIXELS = 40e6  # a poster-sized page renders at a lower dpi so it stays unde
 PAGE_SIZES: dict = {}   # (id(document), page index) -> (width, height) in points as displayed, set by load_page
 
 
-def load_page(pdf: pdfium.PdfDocument, index: int, dpi: float = 200.0, render: bool = True) -> PdfPage:
+def load_page(pdf: pdfium.PdfDocument, index: int, dpi: float = 200.0, render: bool = True, keep: bool = False) -> PdfPage:
     """render=False (training data from known-clean PDFs): no image (gray is 1 x 1) and no drawn
     check; every character counts as visible."""
     page = pdf[index]
+    kept = False   # 12-21: True once the open page is handed to the caller (keep=True); closed here otherwise, errors included
     try:
         w_pt, h_pt = page.get_size()  # as displayed (rotation applied)
         PAGE_SIZES[(id(pdf), index)] = (w_pt, h_pt)   # 2026-11-25: the caller needs it too (no second page load)
@@ -900,9 +901,20 @@ def load_page(pdf: pdfium.PdfDocument, index: int, dpi: float = 200.0, render: b
         ib: list = []
         image_area, image_box = _images(page, A, W, H, ib, chars if render else None)
         cbs = _checkboxes(page, A, scale) if CHECKBOXES else []
-        return PdfPage(gray=gray, scale=scale, chars=chars, rotation=int(page.get_rotation()),
-                       image_area=image_area, image_box=image_box, image_boxes=ib, rules=rules, rule_fill=rule_fill,
-                       vrules=vrules, vrule_fill=vrule_fill, checkboxes=cbs)
+        out = PdfPage(gray=gray, scale=scale, chars=chars, rotation=int(page.get_rotation()),
+                      image_area=image_area, image_box=image_box, image_boxes=ib, rules=rules, rule_fill=rule_fill,
+                      vrules=vrules, vrule_fill=vrule_fill, checkboxes=cbs)
+        if keep:   # 12-21 speed: the caller reuses the open page (vector charts) and closes it (close_kept)
+            out.meta["pdfium_page"] = page; kept = True
+        return out
     finally:
         _OBJ_CACHE.clear()
-        page.close()
+        if not kept:
+            page.close()
+
+
+def close_kept(pg) -> None:
+    """Close the pdfium page load_page(keep=True) left open (no-op otherwise)."""
+    pp = pg.meta.pop("pdfium_page", None) if pg is not None else None
+    if pp is not None:
+        pp.close()

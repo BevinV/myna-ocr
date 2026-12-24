@@ -28,11 +28,11 @@ DARK_MEDIAN = 100
 MAX_WIDTH = 4096
 
 
-def straighten(gray: np.ndarray, centre: np.ndarray, H: float) -> np.ndarray:
+def straighten(gray: np.ndarray, centre: np.ndarray, H: float, pad: float | None = None) -> np.ndarray:
     """uint8 strip [rows, cols] sampled along the centre line (x increasing)."""
     H = max(float(H), 2.0)
     half = int(round(H * (0.5 + PAD_Y)))
-    ext = H * PAD_X
+    ext = H * (PAD_X if pad is None else pad)
     c = np.asarray(centre, np.float32).reshape(-1, 2)
     if len(c) == 1:
         c = np.concatenate([c, c + [[1.0, 0.0]]])
@@ -69,7 +69,7 @@ def _si_lib():
     return _SI[0]
 
 
-def strip_ink(gray: np.ndarray, centre: np.ndarray, H: float):
+def strip_ink(gray: np.ndarray, centre: np.ndarray, H: float, pad: float | None = None):
     """ink_map(straighten(gray, centre, H)) and the strip's shape.  11-30 night: one native pass (native/straighten.c:
     OpenCV's fixed-point bilinear remap reproduced byte for byte, the histogram, the light-type test and the ink table),
     identical output; the NumPy / OpenCV path when the library or the input layout is not available."""
@@ -77,7 +77,7 @@ def strip_ink(gray: np.ndarray, centre: np.ndarray, H: float):
     if lib is not None and gray.dtype == np.uint8 and gray.ndim == 2 and gray.strides[1] == 1 and gray.size > 0:
         Hf = max(float(H), 2.0)
         half = int(round(Hf * (0.5 + PAD_Y)))
-        ext = Hf * PAD_X
+        ext = Hf * (PAD_X if pad is None else pad)
         c = np.asarray(centre, np.float32).reshape(-1, 2)
         if len(c) == 1:
             c = np.concatenate([c, c + [[1.0, 0.0]]])
@@ -95,7 +95,7 @@ def strip_ink(gray: np.ndarray, centre: np.ndarray, H: float):
                              float(DP_LIGHT), cd.ctypes.data) == 0:
                 CAND_LOG.append(bool(cd[0]))
                 return out, (R, n)
-    strip = straighten(gray, centre, H)
+    strip = straighten(gray, centre, H, pad)
     CAND_LOG.append(_dp_cand(strip))
     return ink_map(strip), strip.shape
 
@@ -262,6 +262,11 @@ class LazyHi:
             self._v = resize(self.ink, self.h); self.ink = None
         return self._v
 
+    def narrow(self, w: int) -> np.ndarray:
+        """`hi` rows at the 32-row crop's width `w` (the 48-row L reader's crop: full rows, 32-row column pitch)."""
+        a = self.ink if self._v is None else self._v
+        return cv2.resize(a, (w, self.h), interpolation=cv2.INTER_AREA if a.shape[0] > self.h else cv2.INTER_LINEAR)
+
 
 class TallHi:
     """A taller strip of the same line (H x mul around the same centre line) at `hi` rows, cut only when a recognizer
@@ -276,6 +281,34 @@ class TallHi:
             _, ink = _geo(self.gray, self.c, self.H)
             self._v = resize(ink, self.h); self.gray = None
         return self._v
+
+
+class PadHi:
+    """12-21 night (MYNA_WPAD): the same line cut with a wider end pad (pad x H beyond each end; strip height H x mul) at
+    `hi` rows, for the W experts (line-final marks / punctuation clipped at PAD_X).  .map(xs, crop_w) takes this crop's
+    column positions to the normal 32-row crop's columns exactly (both strips keep page x as their column coordinate)."""
+    __slots__ = ("gray", "c", "H", "h", "pad", "mul", "_v", "_n")
+
+    def __init__(self, gray, centre, H: float, h: int, pad: float, mul: float = 1.0):
+        self.gray, self.c, self.H, self.h, self.pad, self.mul, self._v, self._n = gray, centre, H, h, pad, mul, None, 0
+
+    def _ext(self, Hs: float, pad: float):
+        c = np.asarray(self.c, np.float32).reshape(-1, 2)
+        if len(c) == 1:
+            c = np.concatenate([c, c + [[1.0, 0.0]]])
+        Hf = max(float(Hs), 2.0); x0 = float(np.floor(float(c[0, 0]) - Hf * pad)); x1 = float(np.ceil(float(c[-1, 0]) + Hf * pad))
+        return x0, x1 - x0 + 1   # first strip column's page x, strip width
+
+    def get(self) -> np.ndarray:
+        if self._v is None:
+            ink, shape = strip_ink(self.gray, self.c, self.H * self.mul, self.pad / self.mul)
+            self._n = shape[1]; self._v = resize(ink, self.h); self.gray = None
+        return self._v
+
+    def map(self, xs, crop_w: int):
+        x0p, _ = self._ext(self.H * self.mul, self.pad / self.mul); x0, n = self._ext(self.H, PAD_X)
+        sxp = self._n / max(self._v.shape[1], 1); sx = n / max(crop_w, 1)
+        return [min(max((x0p + x * sxp - x0) / sx, 0.0), float(crop_w)) for x in xs]
 
 
 def crop_box(gray: np.ndarray, box) -> np.ndarray:

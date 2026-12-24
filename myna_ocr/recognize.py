@@ -68,6 +68,10 @@ class Recognizer:
         self.chars = v["chars"]
         self.blank = int(v.get("blank", 0))
         self.rec_height = int(meta.get("rec_height", 32))   # crop rows the model was trained on
+        self.narrow = bool(meta.get("narrow", False))   # taller crop at the 32-row crop's width (48-row L)
+        # 12-20: character-position correction, in 32-row crop columns (C v2's CTC peaks sit ~one Han glyph left of
+        # the 1.0.0 C's, and the layout model reads word boxes built from these positions)
+        self.x_shift = (float(meta.get("x_shift_first", meta.get("x_shift", 0.0))), float(meta.get("x_shift", 0.0)))
         # models trained on our own data: labels in class form (Hangul jamo, RTL visual order) and
         # font-box line geometry (a detector line's H scaled, its centre moved; see train/export_rec.py)
         self.classes_v1 = meta.get("labels") == "classes-v1"
