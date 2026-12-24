@@ -14,6 +14,18 @@ self.ortRun = async (s, names, types, data, shapes, want) => {
 self.nap = () => new Promise(r => setTimeout(r, 0));
 self.pageDone = (json, jpeg, ms, total) => { const b = jpeg.slice(); postMessage({type:"page", page:JSON.parse(json), jpeg:b, ms, total}, [b.buffer]); };
 
+// Pyodide and ONNX Runtime ask for their files with fetch(): give them the copies download() has already checked
+const local = new Map(), netFetch = self.fetch.bind(self);
+self.fetch = (u, o) => {
+  const url = new URL(typeof u === "string" ? u : u.url || u, self.location.href).href, b = local.get(url);
+  if(!b) return netFetch(u, o);
+  return Promise.resolve(new Response(b, {headers:{"Content-Type": url.endsWith(".wasm") ? "application/wasm" : url.endsWith(".json") ? "application/json" : "application/octet-stream"}}));
+};
+const wait = (ms) => new Promise(r => setTimeout(r, ms));
+async function again(what, fn){   // connections drop: try each step a few times, waiting a little longer each time
+  for(let k = 1; ; k++) try{ return await fn(); }catch(e){ if(k >= 4) throw new Error(`Could not download ${what} (${e && e.message || e}). Please check your connection.`); await wait(700 * k); }
+}
+const text = (u) => again(u, async () => { const r = await fetch(u); if(!r.ok) throw new Error("HTTP " + r.status); return r.text(); });
 async function sha256(b){ return [...new Uint8Array(await crypto.subtle.digest("SHA-256", b))].map(x => x.toString(16).padStart(2, "0")).join(""); }
 
 async function download(man){
@@ -23,18 +35,18 @@ async function download(man){
   const out = {};
   const one = async (f) => {
     const url = new URL(f.url, self.location.href).href;
-    if(f.keep && store){ const hit = await store.match(url); if(hit){ out[f.name] = new Uint8Array(await hit.arrayBuffer()); tick(f.size); return; } }
-    for(let attempt = 0; ; attempt++){
+    if(store){ const hit = await store.match(url); if(hit){ out[f.name] = new Uint8Array(await hit.arrayBuffer()); tick(f.size); return; } }
+    await again(f.name, async () => {
       let n = 0;
       try{
-        const r = await fetch(url); if(!r.ok) throw new Error("HTTP " + r.status);
+        const r = await netFetch(url); if(!r.ok) throw new Error("HTTP " + r.status);
         const buf = new Uint8Array(f.size), rd = r.body.getReader();
         for(;;){ const {done, value} = await rd.read(); if(done) break; if(n + value.length > f.size) throw new Error("unexpected size"); buf.set(value, n); n += value.length; tick(value.length); }
         if(n !== f.size || await sha256(buf) !== f.sha256) throw new Error("the file arrived damaged");
-        if(f.keep){ out[f.name] = buf; if(store) try{ await store.put(url, new Response(buf.slice())); }catch(e){} }   // a full disk only means a new download next time
+        out[f.name] = buf; if(store) try{ await store.put(url, new Response(buf.slice())); }catch(e){}   // a full disk only means a new download next time
         return;
-      }catch(e){ got -= n; if(attempt >= 2) throw new Error(`Could not download ${f.name} (${e.message}). Please check your connection and try again.`); await new Promise(r => setTimeout(r, 800 * (attempt + 1))); }
-    }
+      }catch(e){ got -= n; throw e; }
+    });
   };
   const todo = [...man.files].sort((a, b) => b.size - a.size);
   await Promise.all(Array.from({length:6}, async () => { while(todo.length) await one(todo.shift()); }));
@@ -42,15 +54,19 @@ async function download(man){
 }
 
 async function boot(){
-  const man = await (await fetch("manifest.json")).json();
+  const man = JSON.parse(await text("manifest.json"));
   const files = await download(man);
+  for(const f of man.files) if(!f.keep){ local.set(new URL(f.url, self.location.href).href, files[f.name]); delete files[f.name]; }
   say("stage", {text:"Starting Myna"});
-  ort.env.wasm.numThreads = threads; ort.env.wasm.wasmPaths = ORT;
-  const p = await loadPyodide({indexURL:PY, stdout:() => {}, stderr:(m) => console.debug(m)});
+  ort.env.wasm.numThreads = threads; const script = (u) => URL.createObjectURL(new Blob([local.get(u)], {type:"text/javascript"}));
+  ort.env.wasm.wasmPaths = {mjs:script(ORT + "ort-wasm-simd-threaded.mjs"), wasm:ORT + "ort-wasm-simd-threaded.wasm"};
+  const {default: createPyodideModule} = await import(script(PY + "pyodide.asm.mjs"));
+  const p = await loadPyodide({indexURL:PY, createPyodideModule, stdout:() => {}, stderr:(m) => console.debug(m)});
   await p.loadPackage(["numpy", "opencv-python", "pillow"], {messageCallback:() => {}});
   p.FS.mkdir("/m");
   for(const f of man.files) if(f.keep){ const b = files[f.name]; if(f.name.endsWith(".whl")) p.unpackArchive(b.buffer, "wheel"); else p.FS.writeFile(f.name.endsWith(".py") ? "/home/pyodide/" + f.name : "/m/" + f.name, b); delete files[f.name]; }
-  await p.runPythonAsync(await (await fetch("boot.py")).text());
+  await p.runPythonAsync(await text("boot.py"));
+  for(const u of [...local.keys()]) if(!u.startsWith(ORT)) local.delete(u);   // the networks' engine starts with the first network
   py = p;
 }
 

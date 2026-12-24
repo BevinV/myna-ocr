@@ -54,7 +54,7 @@
   if(!canRun) $("nosup").hidden = false;
 
   // ---------------------------------------------------------------- the worker that holds Myna
-  let worker = null, ready = false, pending = null;
+  let worker = null, ready = false, pending = null, restarts = 0;
   const status = (cls, text) => { $("sdot").className = "dot " + cls; $("stext").textContent = text; };
   function bar(label, part, note){
     const b = el("span"); b.style.width = Math.round(part * 100) + "%"; b.style.background = "var(--myna)";
@@ -70,13 +70,17 @@
     worker.postMessage({type:"init", threads: self.crossOriginIsolated ? Math.max(1, Math.min(4, cores >> 1)) : 1});
   }
   function fail(text){
-    if(worker) worker.terminate(); worker = null; ready = false; pending = null; doc.reading = false; setBusy(false);
-    status("", "Not loaded"); $("runbar").replaceChildren(el("span", {class:"hint", text:text})); toast(text, true);
+    if(worker) worker.terminate(); worker = null;
+    if(!ready && pending && restarts < 2){ restarts++; setTimeout(start, 1000); return; }   // a fresh worker; files that arrived are kept
+    restarts = 0; ready = false; doc.reading = false; setBusy(false); status("", "Not loaded");
+    const kids = [el("span", {class:"hint", text:text})];
+    if(pending){ const b = el("button", {class:"btn", type:"button", text:"Try again"}); b.addEventListener("click", () => { setBusy(true); start(); }); kids.push(b); }   // the chosen file is kept
+    $("runbar").replaceChildren(...kids); toast(text, true);
   }
   function onWorker(m){
     if(m.type === "progress"){ $("busyTxt").textContent = `Getting Myna, ${Math.floor(m.part * 100)}%`; bar(Math.floor(m.part * 100) + "%", m.part, "Getting Myna. The browser keeps the files, so this is quick next time."); }
     else if(m.type === "stage"){ bar("Starting", 1, "This takes a few seconds."); $("busyTxt").textContent = "Starting Myna"; }
-    else if(m.type === "ready"){ ready = true; status("ok", "Ready"); if(pending) send(); }
+    else if(m.type === "ready"){ ready = true; restarts = 0; status("ok", "Ready"); if(pending) send(); }
     else if(m.type === "page"){
       const k = doc.pages.length, p = m.page;
       doc.total = m.total;

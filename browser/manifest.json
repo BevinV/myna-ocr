@@ -1,5 +1,5 @@
 {
- "cache": "myna-133e429c6c",
+ "cache": "myna-8304c5b1a0",
  "files": [
   {
    "name": "pyodide.asm.wasm",
@@ -20,6 +20,13 @@
    "url": "https://cdn.jsdelivr.net/pyodide/v314.0.8/full/python_stdlib.zip",
    "size": 2545550,
    "sha256": "2bd3394a145bfbbe5bbc9d9d6ab9136abbb986c6fef6c142b3a2962227aa5c28",
+   "keep": false
+  },
+  {
+   "name": "pyodide-lock.json",
+   "url": "https://cdn.jsdelivr.net/pyodide/v314.0.8/full/pyodide-lock.json",
+   "size": 119077,
+   "sha256": "5dc2fc119108bc148c7457dc86e7675b5c87e1cafd420b9c34c1eaef7b36c010",
    "keep": false
   },
   {
@@ -48,6 +55,13 @@
    "url": "https://cdn.jsdelivr.net/npm/onnxruntime-web@1.31.1/dist/ort-wasm-simd-threaded.wasm",
    "size": 14848852,
    "sha256": "4b884c203b0fa48d057be3332c65513ff85aa3c5bddd6946acc0fab7ecda001d",
+   "keep": false
+  },
+  {
+   "name": "ort-wasm-simd-threaded.mjs",
+   "url": "https://cdn.jsdelivr.net/npm/onnxruntime-web@1.31.1/dist/ort-wasm-simd-threaded.mjs",
+   "size": 24738,
+   "sha256": "30ed0b5cd1182ede931fea448afb567d4dc705ec957af09f108a2be5f770dac3",
    "keep": false
   },
   {
