@@ -802,7 +802,7 @@ footer .wrap{padding:16px 28px 28px;color:var(--ink-3);font-size:12.5px;line-hei
     $("pgtxt").textContent = `${r.page_index+1} / ${r.pages_available}` + (r.page_count > r.pages_available ? ` of ${r.page_count}` : "");
     $("prev").disabled = st.page <= 0; $("next").disabled = st.page >= st.pages - 1;
     $("pageEmpty").hidden = true; $("stage").hidden = false;
-    $("pimg").src = r.page_image_src || ("data:image/jpeg;base64," + r.page_image_b64);
+    $("pimg").src = r.page_image_src || (`data:${r.page_image_mime || "image/jpeg"};base64,` + r.page_image_b64);
     sizeStage(); st.reveal = true; drawOverlay(); st.reveal = false; drawLegend();
     $("outEmpty").hidden = true;
     renderOutputs();
