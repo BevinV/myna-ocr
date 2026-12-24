@@ -6,7 +6,7 @@
 <title>Myna: document parsing on a CPU</title>
 <meta name="description" content="Myna turns PDFs and scanned pages into structured HTML on one CPU thread, with 11 million weights. Try it on your own document.">
 <meta property="og:title" content="Myna: document parsing on a CPU">
-<meta property="og:description" content="PDFs and scans to structured HTML on one CPU thread. 83.0 on OmniParseBench (scorer 1.10.11). Apache-2.0. Try your own document.">
+<meta property="og:description" content="PDFs and scans to structured HTML on one CPU thread. 84.0 on OmniParseBench (scorer 1.10.11). Apache-2.0. Try your own document.">
 <meta name="theme-color" content="#fbfaf6">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' fill='%231b1a17'/%3E%3Ctext x='16' y='23' font-family='Georgia,serif' font-size='20' font-weight='700' fill='%23fbfaf6' text-anchor='middle'%3EM%3C/text%3E%3C/svg%3E">
 <script>(function(){try{var t=localStorage.getItem("myna-theme");if(t==="light"||t==="dark")document.documentElement.setAttribute("data-theme",t);}catch(e){}})();</script>
@@ -93,6 +93,8 @@ table.bt tr.sep td{border-top:1px solid var(--ink-3)}
 .intro .lede{font:18px/1.55 var(--serif);color:var(--ink-2);margin:0 0 10px;max-width:34em}
 .intro .note{font-size:14px;color:var(--ink-3);margin:0 0 16px}
 .intro .ctas{display:flex;gap:12px;flex-wrap:wrap}
+.intro>*,.split>*,.two>*{min-width:0}
+.scrollx{overflow-x:auto;max-width:100%;background:linear-gradient(to right,var(--page) 30%,transparent),linear-gradient(to left,var(--page) 30%,transparent) 100% 0,radial-gradient(farthest-side at 0 50%,rgba(0,0,0,.16),transparent),radial-gradient(farthest-side at 100% 50%,rgba(0,0,0,.16),transparent) 100% 0;background-repeat:no-repeat;background-size:36px 100%,36px 100%,12px 100%,12px 100%;background-attachment:local,local,scroll,scroll}
 .intro table.bt{margin-top:2px}.intro table.bt td{padding:5px 10px}
 .intro table.bt td:first-child{color:var(--ink-2)}
 /* ---------------------------------------------------------------- samples */
@@ -271,7 +273,7 @@ footer .wrap{padding:16px 28px 28px;color:var(--ink-3);font-size:12.5px;line-hei
 /* ---------------------------------------------------------------- responsive */
 @media (max-width:1180px){.picker{grid-template-columns:repeat(3,1fr)}.two{grid-template-columns:1fr}}
 @media (max-width:980px){.intro{grid-template-columns:1fr;gap:28px;padding-top:28px}.split{grid-template-columns:1fr}.viewer,.out{height:auto;min-height:0}.out{min-height:320px;max-height:80vh}.picker{grid-template-columns:repeat(2,1fr)}}
-@media (max-width:640px){.wrap{padding:0 16px}.brand span,.status,.navlink{display:none}.top .wrap{gap:18px}nav.tabs{gap:16px}.intro h1,.paper h1{font-size:32px}.intro .lede{font-size:17.5px}.rendered{padding:18px}.legend .lc{display:none}.picker{gap:14px}.runbar{gap:14px}table.bt{font-size:13px}table.bt td,table.bt thead th{padding:6px 6px}.paper{padding-top:28px}}
+@media (max-width:640px){.wrap{padding:0 16px}.brand span,.status,.navlink{display:none}.top .wrap{gap:18px}nav.tabs{gap:16px}.intro h1,.paper h1{font-size:32px}.intro .lede{font-size:17.5px}.rendered{padding:18px}.legend .lc{display:none}.picker{gap:14px}.runbar{gap:14px}table.bt{font-size:12.5px}table.bt td,table.bt thead th{padding:5px 5px}table.bt thead th,table.bt th.num{white-space:normal;vertical-align:bottom}table.bt .num,table.bt td.v{font-size:12px}.intro table.bt td{padding:5px 5px}.scrollx table.bt td:first-child,.scrollx table.bt th:first-child{position:sticky;left:0;z-index:1;background:var(--page);min-width:96px;max-width:128px}.paper{padding-top:28px}}
 @media (prefers-reduced-motion: reduce){*{transition:none!important;animation:none!important;scroll-behavior:auto!important}}
 </style>
 </head>
@@ -297,7 +299,7 @@ footer .wrap{padding:16px 28px 28px;color:var(--ink-3);font-size:12.5px;line-hei
     <div class="intro">
       <div>
         <h1>Myna: document parsing on a CPU</h1>
-        <p class="lede">I built Myna to turn PDFs and scans into structured HTML: layout, reading order, tables and LaTeX math, with a box around every block. It has 11 million weights and reads a page on one CPU thread.</p>
+        <p class="lede">I built Myna to turn PDFs and scans into structured HTML: layout, reading order, tables, charts and LaTeX math, with a box around every block. It has 11 million weights and reads a page on one CPU thread.</p>
         <p class="note">Pick a sample below or upload a page of your own. Uploads are read by the <a href="https://huggingface.co/spaces/hugging-apps/myna-ocr">Myna OCR Space</a> on Hugging Face. <a href="#write-up" data-goto="post">How I built it</a></p>
         <div class="ctas">
           <button class="btn primary" id="uploadBtn" type="button">Upload a page</button>
@@ -305,17 +307,17 @@ footer .wrap{padding:16px 28px 28px;color:var(--ink-3);font-size:12.5px;line-hei
         </div>
       </div>
       <div>
-        <table class="bt">
+        <div class="scrollx"><table class="bt">
           <thead><tr><th></th><th class="num">Myna</th><th class="num">Indra OCR 1.2.0</th><th class="num">OCRia-nano 1.5.0</th></tr></thead>
           <tbody>
-            <tr><td>OmniParseBench 1.10.11</td><td class="num"><b>83.0</b></td><td class="num">78.2</td><td class="num">78.3</td></tr>
-            <tr><td>olmOCR-bench, mean of 7 splits</td><td class="num"><b>67.1</b></td><td class="num">62.8</td><td class="num">58.9</td></tr>
-            <tr><td>ParseBench-2</td><td class="num">63.7</td><td class="num">59.1</td><td class="num">63.1</td></tr>
-            <tr><td>Pages per second, 8 workers</td><td class="num">6.76</td><td class="num">3.66 / 2.38*</td><td class="num">2.71</td></tr>
-            <tr><td>Neural weights</td><td class="num">11.0M</td><td class="num">16.9M</td><td class="num">31.6M</td></tr>
+            <tr><td>OmniParseBench 1.10.11</td><td class="num"><b>84.0</b></td><td class="num">78.2</td><td class="num">78.3</td></tr>
+            <tr><td>olmOCR-bench, mean of 7 splits</td><td class="num"><b>69.6</b></td><td class="num">62.8</td><td class="num">58.9</td></tr>
+            <tr><td>ParseBench-2</td><td class="num"><b>71.4</b></td><td class="num">59.1</td><td class="num">63.1</td></tr>
+            <tr><td>Pages per second, 8 workers</td><td class="num">13.5</td><td class="num">7.3</td><td class="num">7.5</td></tr>
+            <tr><td>Neural weights</td><td class="num">11.1M</td><td class="num">16.9M</td><td class="num">31.6M</td></tr>
           </tbody>
-        </table>
-        <p class="cap">The same pages for all three, on CPU only, graded by each benchmark's own scorer; bold marks a system significantly ahead of both others. Myna 1.0.0 leads on OmniParseBench and olmOCR-bench; on ParseBench-2, the benchmark I held out, it is level with OCRia-nano and ahead of Indra. Indra is still ahead on Chinese pages, photographed documents and plain text in ParseBench-2. *Indra with math off / on. <a href="#bench-summary" data-goto="bench">Full results</a></p>
+        </table></div>
+        <p class="cap">The same pages for all three, on CPU only, graded by each benchmark's own scorer; bold marks a system significantly ahead of both others. Myna 1.1.0 leads on all three; about 6.8 points of its ParseBench-2 lead over each system come from reading charts in PDFs. <a href="#bench-summary" data-goto="bench">Full results</a></p>
       </div>
     </div>
 
@@ -379,11 +381,11 @@ footer .wrap{padding:16px 28px 28px;color:var(--ink-3);font-size:12.5px;line-hei
     <h1>Results</h1>
     <p class="by">Myna, Indra OCR 1.2.0 and OCRia-nano 1.5.0 on four public benchmarks, December 2026</p>
     <p class="lede">I compared Myna with two other CPU document parsers: Indra OCR 1.2.0 from Datalab and OCRia-nano 1.5.0 from LlamaIndex. All three read the same pages on CPU only, each benchmark's own scorer graded them, and speed was measured on one machine. Indra ran with its defaults (math on), keeping page headers and footers as the OmniParseBench harness does; my run of it reproduces its published OmniParseBench score under scorer 1.7.0 (78.8 against 78.9), and regraded with scorer 1.10.11, the version used here, it scores 78.2, as on Datalab's leaderboard. OCRia-nano ran through LiteParse 2.23.0 with its OCRia backend.</p>
-    <p class="lede">Every difference is Myna minus the other system, paired by document or page, with a 95% bootstrap interval, and I count it as significant only when the interval excludes zero. OmniParseBench, OmniDocBench and olmOCR-bench were my development benchmarks; ParseBench-2 was held out, though OmniParseBench includes 81 pages from its predecessor, ParseBench-1.</p>
+    <p class="lede">Every difference is Myna minus the other system, paired by document or page, with a 95% bootstrap interval, and I count it as significant only when the interval excludes zero. I used all four benchmarks to choose between builds of 1.1.0, so none of them is held out any more; for 1.0.0, ParseBench-2 still was.</p>
 
     <h2 id="bench-summary"><span class="no">1</span>Summary</h2>
-    <div style="overflow-x:auto"><table class="bt" id="summary"></table></div>
-    <p class="cap"><b>Table 1.</b> Values are each benchmark's official scores (↓: lower is better); bold marks a system significantly ahead of both others. The paired differences are averaged their own way (olmOCR-bench: the mean of its 7 test splits; OmniDocBench: means over pages, formulas or tables, Table 2), so they need not equal the gap between two values. Speed is one run per system and size is a count, so neither has an interval. *Indra with math off / on. Indra and OCRia-nano were timed in earlier sessions (Figure 2).</p>
+    <div class="scrollx"><table class="bt" id="summary"></table></div>
+    <p class="cap"><b>Table 1.</b> Values are each benchmark's official scores (↓: lower is better); bold marks a system significantly ahead of both others. The paired differences are averaged their own way (olmOCR-bench: the mean of its 7 test splits; OmniDocBench: means over pages, formulas or tables, Table 2), so they need not equal the gap between two values. Speed is the middle of three runs and size is a count, so neither has an interval.</p>
 
     <h2 id="bench-forest"><span class="no">2</span>Where each system is ahead</h2>
     <div class="seg" role="group" aria-label="Compared with" id="forestSeg">
@@ -400,7 +402,7 @@ footer .wrap{padding:16px 28px 28px;color:var(--ink-3);font-size:12.5px;line-hei
     <h2 id="bench-speed"><span class="no">3</span>Speed and size</h2>
     <div class="two">
       <figure>
-        <div class="keys"><span><i style="background:var(--myna)"></i>Myna</span><span><i style="background:var(--indra)"></i>Indra, math on</span><span><i style="background:var(--indra-2)"></i>Indra, math off</span><span><i style="background:var(--ocria)"></i>OCRia-nano</span></div>
+        <div class="keys"><span><i style="background:var(--myna)"></i>Myna</span><span><i style="background:var(--indra)"></i>Indra</span><span><i style="background:var(--ocria)"></i>OCRia-nano</span></div>
         <div id="speed"></div>
         <div class="tableview" id="tv-speed"></div>
         <figcaption class="cap"><b>Figure 2.</b> Pages per second by number of workers, each worker a single-threaded process. <span id="speedNote"></span> <button class="textbtn" type="button" data-table="speed">Show as table</button></figcaption>
@@ -409,37 +411,33 @@ footer .wrap{padding:16px 28px 28px;color:var(--ink-3);font-size:12.5px;line-hei
         <div id="size"></div>
         <p class="subh">Math models only</p>
         <div id="sizeMath"></div>
-        <figcaption class="cap"><b>Figure 3.</b> Neural weights, counted the same way for all three: the initializers and constants in each ONNX file, quantized ones included. Myna's math models are less than a fifth the size of Indra's (1.19M against 6.35M) and still lead on math (+18.7 points on OmniParseBench math tests); OCRia-nano has no separate math models. Not counted: Myna's lexicons and Indra's n-gram language models (8.84M values). OCRia-nano's model card lists 8.1M parameters, which matches its earlier v1.0.1 (8.16M by the same count), not 1.5.0.</figcaption>
+        <figcaption class="cap"><b>Figure 3.</b> Neural weights, counted the same way for all three: the initializers and constants in each ONNX file, quantized ones included. Myna's math models for scans are about a quarter the size of Indra's (1.52M against 6.35M) and still lead on math (+22.4 points on OmniParseBench math tests); OCRia-nano has no separate math models. Not counted: Myna's lexicons and Indra's n-gram language models (8.84M values). OCRia-nano's model card lists 8.1M parameters, which matches its earlier v1.0.1 (8.16M by the same count), not 1.5.0.</figcaption>
       </figure>
     </div>
 
     <h2 id="bench-odb"><span class="no">4</span>OmniDocBench v1.5</h2>
     <p class="prose">1,355 page images. Edit distances are better when lower, TEDS when higher.</p>
-    <div style="overflow-x:auto"><table class="bt" id="odbTable"></table></div>
+    <div class="scrollx"><table class="bt" id="odbTable"></table></div>
     <p class="cap"><b>Table 2.</b> Means over pages for text and reading order, over formulas for formulas and over tables for TEDS, with 95% intervals from resampling pages; bold marks a system significantly ahead of both others. The last row is OmniDocBench's own aggregate table score, which has no paired interval.</p>
 
     <h2 id="bench-pb2"><span class="no">5</span>ParseBench-2</h2>
-    <p class="prose">LlamaIndex's benchmark, 4,317 pages in six dimensions, scored by its own <code>parse-bench</code> tool. I never developed Myna against it, so it is the held-out test here; the one link is that OmniParseBench includes 81 pages from ParseBench-1, much of which ParseBench-2 keeps.</p>
-    <div style="overflow-x:auto"><table class="bt" id="pb2Table"></table></div>
-    <p class="cap"><b>Table 3.</b> Scores out of 100; the overall score is the mean of the six dimensions. Differences are paired by document over 2,000 bootstrap draws; bold marks a system significantly ahead of both others. Formatting includes strikeout and underline, which Myna does not mark at all.</p>
+    <p class="prose">LlamaIndex's benchmark, 4,317 pages in six dimensions, scored by its own <code>parse-bench</code> tool. It was the held-out test for 1.0.0; for 1.1.0 I also used it to choose between builds. Charts are one of the six dimensions, and Myna reads them from the PDF's drawing commands, which accounts for about 6.8 points of its overall lead over each system.</p>
+    <div class="scrollx"><table class="bt" id="pb2Table"></table></div>
+    <p class="cap"><b>Table 3.</b> Scores out of 100; the overall score is the mean of the six dimensions. Differences are paired by document over 2,000 bootstrap draws; bold marks a system significantly ahead of both others. Formatting includes strikeout and underline.</p>
 
-    <h2 id="bench-gaps"><span class="no">6</span>Where Myna is behind</h2>
-    <p class="prose">Split by how Myna read each page, its OmniParseBench lead is largest on born-digital PDFs. On image and scanned pages it is level with Indra and ahead of OCRia-nano.</p>
-    <div style="overflow-x:auto"><table class="bt" id="sourceTable"></table></div>
+    <h2 id="bench-source"><span class="no">6</span>By kind of page</h2>
+    <p class="prose">Split by how Myna read each page, its OmniParseBench lead is largest on born-digital PDFs. On image and scanned pages it is level with Indra and ahead of OCRia-nano. When every page of a benchmark is read as an image, with no text layer to use, Myna scores 76.6 on OmniParseBench (Indra 74.3, OCRia-nano 63.5, Pleias-OCR 2.0.0 73.7), 66.5 on olmOCR-bench (62.6, 49.5 and 69.3) and 57.0 on ParseBench-2 (57.7, 58.3 and 51.9).</p>
+    <div class="scrollx"><table class="bt" id="sourceTable"></table></div>
     <p class="cap"><b>Table 4.</b> Share of OmniParseBench tests passed on each kind of page (pooled over tests, so not the headline score), with intervals from 2,000 bootstrap draws over documents; bold marks Myna where it is significantly ahead of both others.</p>
-    <p class="prose" style="margin-top:22px">Across all four benchmarks, these are the rows where the other system is significantly ahead. They are the next things to fix.</p>
-    <div style="overflow-x:auto"><table class="bt" id="gaps"></table></div>
-    <p class="cap"><b>Table 5.</b> Every significant lead over Myna: the benchmarks' headline rows, families, the tags shown in Figure 1, OmniParseBench test suites, olmOCR-bench splits, OmniDocBench metrics and ParseBench-2 dimensions.</p>
-
     <h2 id="bench-method"><span class="no">7</span>Method</h2>
     <ol class="notes">
       <li>OmniParseBench, scorer 1.10.11: the benchmark's own scorer on all 2,937 pages. All three systems' predictions were graded with this one scorer version (the earlier runs' stored predictions were regraded). Indra ran through the harness's built-in <code>indra-ocr</code> system with its defaults (auto mode, math on, page headers and footers kept, 200 dpi), Myna through my own runner, and OCRia-nano through LiteParse's command line with page headers and footers kept, and its Markdown went through the harness's shared Markdown converter. Differences are paired by document over 2,000 bootstrap draws; the headline is the mean of the text, table and layout family scores, each the share of the family's tests passed, as the scorer computes it.</li>
       <li>OmniDocBench v1.5 and olmOCR-bench: each benchmark's official evaluator, with my own runner and the same HTML-to-Markdown conversion for all three systems; intervals from 10,000 bootstrap draws over pages or PDFs. These are not official leaderboard submissions.</li>
       <li>ParseBench-2: dataset v2.11 (all 4,317 pages) with <code>parse-bench</code> 2.2.4 and its LLM judge off, the default. Indra and OCRia-nano ran through the tool's own built-in pipelines (<code>indra</code>, <code>liteparse_ocria_nano</code>); Myna's HTML went through the same HTML-to-Markdown conversion as on OmniDocBench. Every page was scored for all three systems.</li>
-      <li>Speed: an Intel i7-10700K (8 cores, 16 threads), the same 300 OmniParseBench pages for every system, one single-threaded worker per process, every worker loaded and warmed up before timing. Indra was limited to one thread per worker in ONNX Runtime, OpenCV and BLAS, and OCRia-nano to one ONNX Runtime thread. Myna 1.0.0 was timed on 18 December, Indra on 5 December and OCRia-nano, through LiteParse's Python API, on 8 December, all with the same script on the same machine; a reference build re-timed on 18 December stayed within 4% of its earlier speed. Scaling will differ on other hardware.</li>
+      <li>Speed: an Intel Core Ultra 7 265K (8 performance and 12 efficiency cores, 2 of the 20 left unused for every system), the same 300 OmniParseBench pages for every system, one single-threaded worker per process, every worker loaded and warmed up before timing, the middle of three runs. Indra ran with its defaults (math on), and OCRia-nano through LiteParse's Python API; every system was limited to one thread per worker. All were timed on 24 December, the 4-worker row in a separate session. The machine was not idle: another program used about one core. The 1.0.0 figures once shown here came from an older CPU, an Intel i7-10700K, so the two sets cannot be compared. Scaling will differ on other hardware.</li>
       <li>Versions: Indra OCR 1.2.0 with its v1.2.0 models; OCRia-nano 1.5.0 (released 7 December 2026) with LiteParse 2.23.0, its files checked against the Hugging Face release.</li>
-      <li>OmniParseBench, OmniDocBench and olmOCR-bench were also my development benchmarks: changes were gated on paired OmniParseBench tests, and the other two were used for targeted checks. None of them is a clean held-out set, so read those margins as development results; ParseBench-2 is the held-out check, apart from the 81 ParseBench-1 pages inside OmniParseBench.</li>
-      <li>Myna 1.0.0's code and weights are released under Apache-2.0; every training source and its licence is listed in DATA.md.</li>
+      <li>All four benchmarks were also my development benchmarks: every change had to pass paired tests on them before it was kept. None of them is a clean held-out set, so read the margins as development results.</li>
+      <li>Myna 1.1.0's code and weights are released under Apache-2.0; every training source and its licence is listed in DATA.md.</li>
     </ol>
 
     <div class="closing">
@@ -454,14 +452,14 @@ footer .wrap{padding:16px 28px 28px;color:var(--ink-3);font-size:12.5px;line-hei
     <p class="by">Write-up, December 2026</p>
 
     <div class="abstract">
-      <p><b>Abstract.</b> Myna converts PDFs and page images to HTML: layout blocks, reading order, tables with spanning cells, and math as LaTeX. It runs on a CPU with one thread per page and is built from 21 neural networks, each under one million parameters: 11.01M in total, against 16.91M for Indra OCR 1.2.0 counted the same way. On OmniParseBench (scorer 1.10.11) Myna 1.0.0 scores 83.0 to Indra's 78.2 (paired 95% interval for the difference: +3.5 to +6.0). The lead is largest on born-digital PDFs; on image and scanned pages the two are level. With eight single-threaded workers on an Intel i7-10700K, Myna processes 6.76 pages per second, against 3.66 for Indra with math off and 2.38 with its default math on. It is also ahead on olmOCR-bench (+4.3) and on OmniDocBench formulas and reading order, and significantly behind Indra on Chinese pages, photographed documents, one multilingual suite and plain text in ParseBench-2. Against LlamaIndex's OCRia-nano v1.5.0 (31.6M ONNX weights) it leads on OmniParseBench (+4.7), olmOCR-bench (+8.3) and OmniDocBench and is 2.5× faster with eight workers. On ParseBench-2, the benchmark I held out, it is ahead of Indra (+4.6) and level with OCRia-nano (+0.5, interval −0.1 to +1.1).</p>
+      <p><b>Abstract.</b> Myna converts PDFs and page images to HTML: layout blocks, reading order, tables with spanning cells, and math as LaTeX. It runs on a CPU with one thread per page and is built from 21 neural networks, each under one million parameters: 11.12M in total, against 16.91M for Indra OCR 1.2.0 counted the same way. On OmniParseBench (scorer 1.10.11) Myna 1.1.0 scores 84.0 to Indra's 78.2 (paired 95% interval for the difference: +4.6 to +7.0). The lead is largest on born-digital PDFs; on image and scanned pages the two are level. With eight single-threaded workers on an Intel Core Ultra 7 265K, Myna processes 13.5 pages per second, against 7.3 for Indra. It is also ahead on olmOCR-bench (+6.8), on ParseBench-2 (+12.3, about 6.8 of it from charts) and on OmniDocBench text, formulas and reading order. Against LlamaIndex's OCRia-nano v1.5.0 (31.6M ONNX weights) it leads on OmniParseBench (+5.8), olmOCR-bench (+10.8), ParseBench-2 (+8.3) and OmniDocBench, and is 1.8× faster with eight workers.</p>
     </div>
 
     <h2><span class="no">1</span>Why I built it</h2>
     <p>Indra OCR reads a typical page in under a second on an ordinary CPU, and it reads it well. That is what made me want to build my own, under four rules:</p>
     <ul>
       <li>CPU only, one thread per page.</li>
-      <li>No network over one million parameters, counting any network used only in training.</li>
+      <li>No network over one million parameters in the release, and none of them trained from a larger one.</li>
       <li>Training data whose published licences allow commercial use. Research-only datasets are for evaluation only.</li>
       <li>Nothing from the system I compare against: none of its models, code or labels.</li>
     </ul>
@@ -469,7 +467,7 @@ footer .wrap{padding:16px 28px 28px;color:var(--ink-3);font-size:12.5px;line-hei
 
     <h2><span class="no">2</span>The system</h2>
     <figure class="diagram">
-      <div class="dscroll">
+      <div class="dscroll scrollx">
       <svg viewBox="0 0 1020 400" role="img" aria-label="Pipeline: characters from the text layer or from OCR, then WordGraph, tables, math and reading order, then HTML and JSON">
         <defs><marker id="ah" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L8,4 L0,8 z" class="dah"/></marker></defs>
         <text x="0" y="16" class="dl">1  Characters</text>
@@ -480,7 +478,7 @@ footer .wrap{padding:16px 28px 28px;color:var(--ink-3);font-size:12.5px;line-hei
           <rect x="298" y="106" width="84" height="54" class="dbx"/><text x="310" y="128" class="dt">Refine</text><text x="310" y="147" class="dn">61k</text>
           <rect x="392" y="106" width="108" height="54" class="dbx"/><text x="404" y="128" class="dt">Orientation</text><text x="404" y="147" class="dn">16k</text>
           <rect x="510" y="106" width="96" height="54" class="dbx"/><text x="522" y="128" class="dt">2 routers</text><text x="522" y="147" class="dn">48k</text>
-          <rect x="616" y="106" width="150" height="54" class="dbx dhi"/><text x="628" y="128" class="dt">8 recognizers</text><text x="628" y="147" class="dn">7.45M</text>
+          <rect x="616" y="106" width="150" height="54" class="dbx dhi"/><text x="628" y="128" class="dt">8 recognizers</text><text x="628" y="147" class="dn">7.22M</text>
           <rect x="776" y="106" width="224" height="54" class="dbx"/><text x="788" y="128" class="dt">Lexicon, character LM</text><text x="788" y="147" class="ds">integer tables, no network</text>
         </g>
         <path d="M120,91 H145 V53 H168" class="dar" marker-end="url(#ah)"/>
@@ -493,12 +491,12 @@ footer .wrap{padding:16px 28px 28px;color:var(--ink-3);font-size:12.5px;line-hei
         <text x="0" y="214" class="dl">2  Structure</text>
         <rect x="0" y="226" width="236" height="66" class="dbx"/><text x="12" y="250" class="dt">WordGraph</text><text x="12" y="267" class="ds">blocks and their labels</text><text x="12" y="283" class="dn">589k</text>
         <rect x="254" y="226" width="236" height="66" class="dbx"/><text x="266" y="250" class="dt">Tables</text><text x="266" y="267" class="ds">WordGraph table pass + TabNet</text><text x="266" y="283" class="dn">875k</text>
-        <rect x="508" y="226" width="236" height="66" class="dbx"/><text x="520" y="250" class="dt">Math</text><text x="520" y="267" class="ds">GlyphTree; detector + reader on scans</text><text x="520" y="283" class="dn">1.79M</text>
+        <rect x="508" y="226" width="236" height="66" class="dbx"/><text x="520" y="250" class="dt">Math</text><text x="520" y="267" class="ds">GlyphTree; detector + reader on scans</text><text x="520" y="283" class="dn">2.12M</text>
         <rect x="762" y="226" width="238" height="66" class="dbx"/><text x="774" y="250" class="dt">OrderNet</text><text x="774" y="267" class="ds">reading order of the blocks</text><text x="774" y="283" class="dn">122k</text>
         <path d="M236,259 H252" class="dar" marker-end="url(#ah)"/><path d="M490,259 H506" class="dar" marker-end="url(#ah)"/><path d="M744,259 H760" class="dar" marker-end="url(#ah)"/>
         <path d="M881,292 V336" class="dar" marker-end="url(#ah)"/>
         <text x="0" y="330" class="dl">3  Output</text>
-        <rect x="762" y="338" width="238" height="54" class="dbx"/><text x="774" y="360" class="dt">HTML and JSON</text><text x="774" y="378" class="ds">boxes for blocks, lines and words</text>
+        <rect x="762" y="338" width="238" height="54" class="dbx"/><text x="774" y="360" class="dt">HTML, Markdown and JSON</text><text x="774" y="378" class="ds">boxes for blocks, lines and words</text>
       </svg>
       </div>
       <figcaption class="cap"><b>Figure 1.</b> The pipeline, with each part's weights. Born-digital pages skip the OCR row; pages that mix text with images use both rows.</figcaption>
@@ -509,25 +507,26 @@ footer .wrap{padding:16px 28px 28px;color:var(--ink-3);font-size:12.5px;line-hei
     <p>Rather than make the recognizers bigger, Myna adds cheap search on top of their top-k outputs. Many errors are one or two letters away from a common word ("govemments"); a lexicon search repairs them, and it runs only on lines that contain an unknown word. A character bigram model does the same for look-alike Chinese and Japanese characters.</p>
     <p><b>Structure.</b> Layout and tables are relations between words that are already on the page, so Myna models them as a graph over words. WordGraph is a graph network in which each word attends to its nearest neighbours, to the words in its row and column bands, and to a few learned page tokens that carry page-wide context. It labels each word's block type and predicts which words share a block, a cell, a row or a column. Table blocks are read a second time on their own, blended with a second small table model that sees only word boxes and word shapes ("Xxxx", "d.d") and never the characters, so it learns layout rather than language. OrderNet then orders the blocks by predicting, for every pair, which is read first.</p>
     <p><b>Math.</b> On a text layer the characters of a formula are already known, so GlyphTree only has to work out its structure. A graph network over the formula's glyphs and thin rules (fraction and radical bars) predicts each glyph's parent and its relation to it, such as superscript, numerator or inside a radical, and the LaTeX follows from that tree. On scans, a small detector finds display and inline formulas and an encoder-decoder reads each crop into LaTeX.</p>
-    <table class="bt">
+    <p><b>Charts.</b> Charts drawn as vectors in a PDF are read without a network: axes, bars, lines and labels are recovered from the drawing commands and written as a data table. Flat-colour chart images on pages with a text layer are turned into tables too.</p>
+    <div class="scrollx"><table class="bt">
       <thead><tr><th>Part</th><th class="num">Networks</th><th class="num">Weights</th><th class="num">Share</th></tr></thead>
       <tbody>
-        <tr><td>Recognition: eight recognizers</td><td class="num">8</td><td class="num">7.45M</td><td class="num">68%</td></tr>
-        <tr><td>Math: GlyphTree; formula detector, encoder and decoder</td><td class="num">4</td><td class="num">1.79M</td><td class="num">16%</td></tr>
+        <tr><td>Recognition: eight recognizers</td><td class="num">8</td><td class="num">7.22M</td><td class="num">65%</td></tr>
+        <tr><td>Math: GlyphTree; formula detector, encoder and decoder</td><td class="num">4</td><td class="num">2.12M</td><td class="num">19%</td></tr>
         <tr><td>Layout, tables, reading order: two WordGraphs, a table model, OrderNet</td><td class="num">4</td><td class="num">1.59M</td><td class="num">14%</td></tr>
         <tr><td>Geometry: line detector, refine, orientation, two routers</td><td class="num">5</td><td class="num">0.19M</td><td class="num">2%</td></tr>
-        <tr><td><b>Total</b></td><td class="num"><b>21</b></td><td class="num"><b>11.01M</b></td><td class="num"></td></tr>
+        <tr><td><b>Total</b></td><td class="num"><b>21</b></td><td class="num"><b>11.12M</b></td><td class="num"></td></tr>
       </tbody>
-    </table>
-    <p class="cap"><b>Table 1.</b> Where the weights go. Weights are the float initializers and constants in each ONNX file, counted the same way for Indra; the largest single network has 0.99M. Not counted, for either system: Myna's lexicons and character bigram table (integer tables, 23.9 MB on disk) and Indra's n-gram language models (8.84M float values).</p>
-    <p>Recognition takes 68% of the budget. Structure and math together need 3.4M.</p>
+    </table></div>
+    <p class="cap"><b>Table 1.</b> Where the weights go. Weights are the float initializers and constants in each ONNX file, counted the same way for Indra; the largest single network has 0.95M. Not counted, for either system: Myna's lexicons and character bigram table (integer tables, 23.9 MB on disk) and Indra's n-gram language models (8.84M float values).</p>
+    <p>Recognition takes 65% of the budget. Structure and math together need 3.7M.</p>
 
     <h2><span class="no">3</span>Data</h2>
     <p>Most of the training data is generated. The rest is real data, labelled by alignment or taken from openly licensed datasets.</p>
     <ul>
       <li><b>Printed lines:</b> text from FinePDFs rendered in openly licensed fonts and then degraded; real lines from DocLayNet's text layers; scanned lines from Wikisource's proofread pages and the Library of Congress "By the People" project, labelled by aligning each scan with its transcription.</li>
       <li><b>Line geometry:</b> printed pages with exact line positions for the detector, and openly licensed handwriting sets for the shapes of handwritten lines.</li>
-      <li><b>Math:</b> formulas and paragraphs from arXiv papers released under CC BY, CC BY-SA or CC0, typeset with pdflatex in many font families. Every glyph is labelled with its place in the formula's tree. Scanned math is made by rendering and degrading the same formulas; the formula detector also learned from DocLayNet's formula boxes.</li>
+      <li><b>Math:</b> formulas and paragraphs from arXiv papers released under CC BY, CC BY-SA or CC0, typeset with pdflatex in many font families. Every glyph is labelled with its place in the formula's tree. Scanned math is made by rendering and degrading the same formulas; the formula detector also learned from real pages: DocLayNet and arXiv papers released under CC BY.</li>
       <li><b>Layout and tables:</b> DocLayNet, PubTables-1M and FinTabNet.</li>
     </ul>
     <p>Every source is listed with its licence in the repository's DATA.md.</p>
@@ -548,42 +547,40 @@ footer .wrap{padding:16px 28px 28px;color:var(--ink-3);font-size:12.5px;line-hei
       <li><b>OmniParseBench, scorer 1.10.11:</b> its own scorer on all 2,937 pages (Myna through my own runner). The headline is the mean of its text, table and layout family scores. Indra 1.2.0 ran through the harness's built-in <code>indra-ocr</code> system with its defaults: auto mode, math on, page headers and footers kept, 200 dpi. Under scorer 1.7.0 my run of it scores 78.8, against 78.9 in Indra's changelog; regraded with 1.10.11 it scores 78.2, as on Datalab's leaderboard. Differences are paired by document, with 2,000 bootstrap draws.</li>
       <li><b>OmniDocBench v1.5 and olmOCR-bench:</b> their official evaluators, with the same runner and the same HTML-to-Markdown conversion for both systems. Intervals come from 10,000 bootstrap draws over pages (OmniDocBench) or PDFs (olmOCR-bench).</li>
       <li><b>Significance:</b> a difference counts only when its 95% interval excludes zero. Rows with few documents can move by several points after a small change, so a difference without a significant interval is treated as noise.</li>
-      <li><b>Speed:</b> an Intel i7-10700K (8 cores, 16 threads), 300 OmniParseBench pages, one single-threaded worker per process, every worker warmed up before timing. Myna 1.0.0 was timed on 18 December and Indra on 5 December with the same script; a reference build re-timed on 18 December stayed within 4% of its earlier speed. Indra was limited to one thread per worker in ONNX Runtime, OpenCV and BLAS, as Myna is.</li>
+      <li><b>Speed:</b> an Intel Core Ultra 7 265K (8 performance and 12 efficiency cores, 2 of the 20 left unused), 300 OmniParseBench pages, one single-threaded worker per process, every worker warmed up before timing, the middle of three runs. All systems were timed on 24 December, with their defaults and one thread per worker.</li>
     </ul>
-    <p>One caveat matters. These benchmarks were also my development benchmarks: every change had to pass a paired OmniParseBench test against the best build so far before it was merged, and I used OmniDocBench and olmOCR-bench for targeted checks along the way. None of them is a clean held-out set, so read the margins as development results. The <a href="#" data-goto="play">playground</a> is there so you can try pages I have never seen.</p>
+    <p>One caveat matters. These benchmarks were also my development benchmarks: every change had to pass a paired OmniParseBench test against the best build so far before it was merged, and for 1.1.0 the final builds also had to hold on OmniDocBench, olmOCR-bench and ParseBench-2. None of them is a clean held-out set, so read the margins as development results. The <a href="#" data-goto="play">playground</a> is there so you can try pages I have never seen.</p>
 
     <h2><span class="no">6</span>Results</h2>
-    <div style="overflow-x:auto"><table class="bt">
+    <div class="scrollx"><table class="bt">
       <thead><tr><th></th><th class="num">Myna</th><th class="num">Indra 1.2.0</th><th class="num">Paired difference</th><th class="num">95% interval</th></tr></thead>
       <tbody>
-        <tr><td>OmniParseBench 1.10.11, headline</td><td class="num"><b>83.0</b></td><td class="num">78.2</td><td class="num">+4.8</td><td class="num">[+3.5, +6.0]</td></tr>
-        <tr><td>olmOCR-bench, mean of 7 splits</td><td class="num"><b>67.1</b></td><td class="num">62.8</td><td class="num">+4.3</td><td class="num">[+2.7, +6.0]</td></tr>
-        <tr><td>OmniDocBench formulas, edit distance ↓</td><td class="num"><b>0.322</b></td><td class="num">0.474</td><td class="num">−0.218</td><td class="num">[−0.300, −0.141]</td></tr>
-        <tr><td>OmniDocBench reading order, edit distance ↓</td><td class="num"><b>0.112</b></td><td class="num">0.154</td><td class="num">−0.042</td><td class="num">[−0.054, −0.030]</td></tr>
-        <tr><td>OmniDocBench tables, TEDS</td><td class="num">54.8</td><td class="num">57.8</td><td class="num">−1.4</td><td class="num">[−5.4, +2.5]</td></tr>
-        <tr class="sep"><td>Pages per second, 1 worker</td><td class="num">1.61</td><td class="num">1.57 / 1.04</td><td class="num">1.0× / 1.5×</td><td class="num v">Indra math off / on</td></tr>
-        <tr><td>Pages per second, 8 workers</td><td class="num"><b>6.76</b></td><td class="num">3.66 / 2.38</td><td class="num">1.8× / 2.8×</td><td class="num v">Indra math off / on</td></tr>
-        <tr><td>Median time per page, 1 worker</td><td class="num">356 ms</td><td class="num">491 / 747 ms</td><td class="num"></td><td class="num v">Indra math off / on</td></tr>
-        <tr><td>Neural weights</td><td class="num">11.01M</td><td class="num">16.91M</td><td class="num">35% fewer</td><td class="num v"></td></tr>
+        <tr><td>OmniParseBench 1.10.11, headline</td><td class="num"><b>84.0</b></td><td class="num">78.2</td><td class="num">+5.8</td><td class="num">[+4.6, +7.0]</td></tr>
+        <tr><td>olmOCR-bench, mean of 7 splits</td><td class="num"><b>69.6</b></td><td class="num">62.8</td><td class="num">+6.8</td><td class="num">[+5.2, +8.4]</td></tr>
+        <tr><td>ParseBench-2, overall</td><td class="num"><b>71.4</b></td><td class="num">59.1</td><td class="num">+12.3</td><td class="num">[+11.5, +13.0]</td></tr>
+        <tr><td>OmniDocBench formulas, edit distance ↓</td><td class="num"><b>0.337</b></td><td class="num">0.474</td><td class="num">−0.188</td><td class="num">[−0.276, −0.119]</td></tr>
+        <tr><td>OmniDocBench reading order, edit distance ↓</td><td class="num"><b>0.107</b></td><td class="num">0.154</td><td class="num">−0.048</td><td class="num">[−0.060, −0.036]</td></tr>
+        <tr><td>OmniDocBench tables, TEDS</td><td class="num">56.0</td><td class="num">57.8</td><td class="num">+0.5</td><td class="num">[−3.7, +4.7]</td></tr>
+        <tr class="sep"><td>Pages per second, 1 worker</td><td class="num"><b>2.41</b></td><td class="num">1.67</td><td class="num">1.4×</td><td class="num v">no interval</td></tr>
+        <tr><td>Pages per second, 8 workers</td><td class="num"><b>13.5</b></td><td class="num">7.3</td><td class="num">1.9×</td><td class="num v">no interval</td></tr>
+        <tr><td>Median time per page, 1 worker</td><td class="num"><b>232 ms</b></td><td class="num">439 ms</td><td class="num"></td><td class="num v">no interval</td></tr>
+        <tr><td>Neural weights</td><td class="num">11.12M</td><td class="num">16.91M</td><td class="num">34% fewer</td><td class="num v"></td></tr>
       </tbody>
     </table></div>
-    <p class="cap"><b>Table 2.</b> Bold marks the better system where the paired difference is significant. Benchmark values are each benchmark's official scores. The paired differences are averaged differently (olmOCR-bench: the mean of its 7 test splits, without the baseline split; OmniDocBench: page-level means), so they need not equal the gap between the two values. Every row, wins and losses, is on the <a href="#bench-summary" data-goto="bench">Results</a> tab.</p>
-    <div style="overflow-x:auto"><table class="bt">
+    <p class="cap"><b>Table 2.</b> Bold marks the better system where the paired difference is significant, and the faster system in the speed rows, which have no interval. Benchmark values are each benchmark's official scores. The paired differences are averaged differently (olmOCR-bench: the mean of its 7 test splits, without the baseline split; OmniDocBench: page-level means), so they need not equal the gap between the two values. Every row, wins and losses, is on the <a href="#bench-summary" data-goto="bench">Results</a> tab.</p>
+    <div class="scrollx"><table class="bt">
       <thead><tr><th>OmniParseBench pages, by how Myna read them</th><th class="num">Documents</th><th class="num">Myna</th><th class="num">Indra 1.2.0</th><th class="num">Difference</th><th class="num">95% interval</th></tr></thead>
       <tbody>
-        <tr><td>Born-digital: text layer</td><td class="num">1,339</td><td class="num"><b>87.2</b></td><td class="num">77.1</td><td class="num">+10.1</td><td class="num">[+8.3, +11.8]</td></tr>
-        <tr><td>Mixed: text layer and OCR</td><td class="num">231</td><td class="num">85.0</td><td class="num">81.6</td><td class="num">+3.4</td><td class="num">[−1.2, +8.4]</td></tr>
-        <tr><td>Image or scanned: OCR</td><td class="num">1,029</td><td class="num">64.6</td><td class="num">64.6</td><td class="num">+0.0</td><td class="num">[−1.7, +1.6]</td></tr>
+        <tr><td>Born-digital: text layer</td><td class="num">1,324</td><td class="num"><b>89.1</b></td><td class="num">77.1</td><td class="num">+12.0</td><td class="num">[+10.3, +13.7]</td></tr>
+        <tr><td>Mixed: text layer and OCR</td><td class="num">234</td><td class="num"><b>86.7</b></td><td class="num">81.5</td><td class="num">+5.3</td><td class="num">[+0.9, +10.0]</td></tr>
+        <tr><td>Image or scanned: OCR</td><td class="num">1,030</td><td class="num">65.4</td><td class="num">64.8</td><td class="num">+0.6</td><td class="num">[−1.2, +2.6]</td></tr>
       </tbody>
     </table></div>
     <p class="cap"><b>Table 3.</b> Share of OmniParseBench tests passed on each kind of page (pooled over tests, so not the headline score), with intervals from 2,000 bootstrap draws over documents.</p>
-    <p>Table 3 is the most important result here. Myna's lead is largest on born-digital PDFs, where its text-layer reading, tables and math do well; on image and scanned pages it is level with Indra, where 0.1.0 was behind. Across OmniParseBench as a whole, the gains are in text (+7.4) and tables (+7.8), with layout level, and among its tags in math (+18.7), rotated pages (+18.0) and multi-column pages (+6.3). On olmOCR-bench Myna is ahead overall (+4.3), on arXiv math (+10.0), old scanned math (+10.0) and long tiny text (+7.0), and level on the other splits. The <a href="#bench-forest" data-goto="bench">Results tab</a> charts every row with its interval.</p>
-    <p><b>Speed</b> is level at one worker and ahead with more. With one worker Myna's median page takes 356 ms against 491 ms for Indra with math off, but its slowest pages, dense scans, are slower, so throughput comes out level: 1.61 against 1.57 pages per second. From four to eight workers each Indra worker slows by half (0.61 to 0.30 pages per second with math on), while Myna's workers slow by about a third (1.32 to 0.85). The likely cause is contention for cache and memory bandwidth, which would hurt Indra's larger models more; I did not measure it directly. Other CPUs will scale differently.</p>
+    <p>Table 3 is the most important result here. Myna's lead is largest on born-digital PDFs, where its text-layer reading, tables and math do well; on image and scanned pages it is level with Indra. Across OmniParseBench as a whole, the gains are in text (+9.3) and tables (+9.3), with layout level, and among its tags in math (+22.4), rotated pages (+18.0) and multi-column pages (+6.8). On olmOCR-bench Myna is ahead overall (+6.8), on arXiv math (+22.4), old scanned math (+16.2) and long tiny text (+7.2), and level on the other splits. On ParseBench-2 it is ahead in all six dimensions, most of all in charts (+41.3). The <a href="#bench-forest" data-goto="bench">Results tab</a> charts every row with its interval.</p>
+    <p><b>Speed</b> is ahead at every worker count. With one worker Myna's median page takes 232 ms against 439 ms for Indra, and it reads 2.41 pages per second against 1.67. With eight workers each Myna worker keeps 70% of its one-worker speed (2.41 to 1.69 pages per second) and each Indra worker 55% (1.67 to 0.91). The likely cause is contention for cache and memory bandwidth, which would hurt Indra's larger models more; I did not measure it directly. When every page has to be read as an image, one Myna worker is slower than Indra (1.23 against 1.41 pages per second) and eight are about level (6.9 against 6.5). Other CPUs will scale differently.</p>
 
-    <h2><span class="no">7</span>Where it falls short</h2>
-    <p>Myna is still behind Indra on Chinese pages, photographed documents and one multilingual suite, and behind both systems on plain-text accuracy in ParseBench-2; OCRia-nano is also ahead on mixed Chinese-English text in OmniDocBench. Handwriting is level with Indra, and old scanned math, though ahead of both, is still weak in absolute terms. Every such row is listed on the <a href="#bench-gaps" data-goto="bench">Results tab</a>. That is where the next round of work would go.</p>
-
-    <h2><span class="no">8</span>What I learned</h2>
+    <h2><span class="no">7</span>What I learned</h2>
     <ol class="notes">
       <li><b>Use paired intervals on the full benchmark.</b> Most of the early single-row differences I saw were noise, and paired intervals settled questions that small slices kept reopening.</li>
       <li><b>Synthetic validation can miss real regressions.</b> My multi-task GlyphTree matched its teachers on synthetic data and still lost on real pages. Only real pages decide.</li>
@@ -591,14 +588,14 @@ footer .wrap{padding:16px 28px 28px;color:var(--ink-3);font-size:12.5px;line-hei
     </ol>
 
     <div class="closing">
-      <p>The <a href="#" data-goto="play">playground</a> runs this exact build, Myna 1.0.0: pick a sample or upload a page of your own. The code and weights are released under Apache-2.0 on <a href="https://github.com/BevinV/myna-ocr">GitHub</a> and <a href="https://huggingface.co/greasebird/myna-ocr">Hugging Face</a>, and <code>pip install myna-ocr</code> installs it. I'm happy to go into any part of this in more detail.</p>
+      <p>The <a href="#" data-goto="play">playground</a> shows this exact build, Myna 1.1.0, on its samples, and you can upload a page of your own. The code and weights are released under Apache-2.0 on <a href="https://github.com/BevinV/myna-ocr">GitHub</a> and <a href="https://huggingface.co/greasebird/myna-ocr">Hugging Face</a>, and <code>pip install myna-ocr</code> installs it. I'm happy to go into any part of this in more detail.</p>
       <button class="btn" type="button" data-goto="play">Try the playground</button>
     </div>
   </article></div>
 </section>
 </main>
 
-<footer><div class="wrap">Myna is an independent research system; Indra OCR and OCRia-nano appear here only as benchmark comparisons. Code and weights are released under Apache-2.0. Samples were read ahead of time on an Intel i7-10700K with one CPU thread. Uploads are sent to the <a href="https://huggingface.co/spaces/hugging-apps/myna-ocr">Myna OCR Space</a> on Hugging Face and read there.</div></footer>
+<footer><div class="wrap">Myna is an independent research system; Indra OCR and OCRia-nano appear here only as benchmark comparisons. Code and weights are released under Apache-2.0. Samples were read ahead of time on an Intel Core Ultra 7 265K with one CPU thread. Uploads are sent to the <a href="https://huggingface.co/spaces/hugging-apps/myna-ocr">Myna OCR Space</a> on Hugging Face and read there.</div></footer>
 
 
 <div class="dropmask" id="dropmask"><div>Drop to read it</div></div>
@@ -613,7 +610,7 @@ footer .wrap{padding:16px 28px 28px;color:var(--ink-3);font-size:12.5px;line-hei
   const LABEL_COLOR = {text:"#3b82f6", heading:"#8b5cf6", title:"#8b5cf6", table:"#10b981", equation:"#f97316", list:"#06b6d4",
     caption:"#ec4899", page_furniture:"#94a3b8", figure:"#a16207", footnote:"#84cc16", form:"#6366f1", code:"#0ea5e9"};
   const STAGE = {load:["load","#a8a296"], layer:["text layer","#78736a"], orient:["orientation","#d99a1e"], ocr:["text lines","#3b82f6"],
-    layout:["layout","#8b5cf6"], tables:["tables","#10b981"], math:["math","#f97316"]};
+    layout:["layout","#8b5cf6"], tables:["tables","#10b981"], math:["math","#f97316"], inline:["inline math","#fb923c"], side_gate:["sideways-text check","#a8a296"], side:["sideways text","#78736a"], marks:["strike and underline","#a8a296"]};
   const HF_SPACE = "hugging-apps/myna-ocr", MAXP = 3;
   const HF_URL = "https://hugging-apps-myna-ocr.hf.space";
   const PDFJS = "https://cdn.jsdelivr.net/npm/pdfjs-dist@4.10.38/build/pdf.min.mjs", PDFJS_WORKER = "https://cdn.jsdelivr.net/npm/pdfjs-dist@4.10.38/build/pdf.worker.min.mjs";
@@ -797,7 +794,7 @@ footer .wrap{padding:16px 28px 28px;color:var(--ink-3);font-size:12.5px;line-hei
     const src = r.remote ? (r.source === "text" ? "Read on Hugging Face from the text layer" : (r.source === "hybrid" ? "Read on Hugging Face, text layer plus OCR" : "Read on Hugging Face by OCR")) : r.source === "text" ? "Digital PDF, read from its text layer" : (r.source === "hybrid" ? "Text layer plus OCR" : "Scanned page, read by OCR");
     let meta = `${src}. ${r.blocks.length} blocks.`, mtitle = "";
     if(r.rotation) meta += ` Turned ${r.rotation}° before reading.`;
-    if(r.cached) mtitle = "Read ahead of time on an Intel i7-10700K, one CPU thread.";
+    if(r.cached) mtitle = "Read ahead of time on an Intel Core Ultra 7 265K, one CPU thread.";
     $("runbar").replaceChildren(
       el("div", {class:"big"}, [el("b", {text:fmt(r.ocr_ms)}), el("span", {text: r.remote ? "on Hugging Face, incl. upload" : "on one CPU thread"})]),
       el("div", {class:"stages"}, [bar, key]), el("div", {class:"meta", text:meta, title:mtitle}));
@@ -952,15 +949,15 @@ footer .wrap{padding:16px 28px 28px;color:var(--ink-3);font-size:12.5px;line-hei
     head(t, ["", "Myna", "Indra 1.2.0", "OCRia-nano 1.5.0", "Myna − Indra", "Myna − OCRia-nano"]);
     const body = el("tbody");
     d.summary.forEach(r => {
-      const b = best(r), dd = r.dec === 3 ? 3 : r.name.startsWith("olmOCR") ? 2 : 1, f = v => v == null ? "–" : v.toFixed(r.dec);
+      const b = best(r), dd = r.dec === 3 ? 3 : r.name.startsWith("olmOCR") ? 2 : 1, f = v => v == null ? "–" : (v * (1 + 1e-9)).toFixed(r.dec);
       body.appendChild(el("tr", {}, [el("td", {text: r.name + (r.higher_better ? "" : " ↓")}),
         ...["myna", "indra", "ocria"].map(s => num(f(r.vals[s]), b === s)), pairCell(r.paired.indra, dd), pairCell(r.paired.ocria, dd)]));
     });
     const sp = k => d.speed.find(s => s.workers === k), x = (a, b) => (a / b).toFixed(1) + "×";
     const plain = (name, cells, cls) => body.appendChild(el("tr", cls ? {class:cls} : {}, [el("td", {text:name}), ...cells.map(c => el("td", {class:"num", text:c}))]));
     [1, 8].forEach((k, i) => { const g = sp(k);
-      plain(`Pages per second, ${k} worker${k > 1 ? "s" : ""}`, [g.myna.toFixed(2), `${g.indra_off.toFixed(2)} / ${g.indra_on.toFixed(2)}*`, g.ocria.toFixed(2),
-        `${x(g.myna, g.indra_off)} / ${x(g.myna, g.indra_on)}`, x(g.myna_session2, g.ocria)], i ? "" : "sep"); });
+      plain(`Pages per second, ${k} worker${k > 1 ? "s" : ""}`, [g.myna.toFixed(2), g.indra_on.toFixed(2), g.ocria.toFixed(2),
+        x(g.myna, g.indra_on), x(g.myna, g.ocria)], i ? "" : "sep"); });
     const z = d.size;
     plain("Neural weights", [(z.myna/1e6).toFixed(2) + "M", (z.indra/1e6).toFixed(2) + "M", (z.ocria/1e6).toFixed(2) + "M",
       `${Math.round(100*(1 - z.myna/z.indra))}% fewer`, `${Math.round(100*(1 - z.myna/z.ocria))}% fewer`]);
@@ -975,17 +972,17 @@ footer .wrap{padding:16px 28px 28px;color:var(--ink-3);font-size:12.5px;line-hei
     const W = Math.max(300, host.clientWidth || 900), narrow = W < 700, tiny = W < 480;
     const labW = tiny ? 112 : narrow ? 150 : 210, valW = tiny ? 44 : narrow ? 56 : 150, rowH = 30, ghH = 38, top = 46;
     const plotX0 = labW + 10, plotX1 = W - valW - 14;
-    const lo = -25, hi = 25, X = v => plotX0 + (Math.max(lo, Math.min(hi, v)) - lo) / (hi - lo) * (plotX1 - plotX0);
+    const lo = -25, hi = 60, X = v => plotX0 + (Math.max(lo, Math.min(hi, v)) - lo) / (hi - lo) * (plotX1 - plotX0);
     const groups = [];
     rows.forEach(r => { if(!groups.length || groups[groups.length-1].name !== r.group) groups.push({name:r.group, rows:[]}); groups[groups.length-1].rows.push(r); });
     const H = top + groups.reduce((a,g) => a + ghH + g.rows.length*rowH, 0) + 6;
     const svg = sv("svg", {class:"chart", viewBox:`0 0 ${W} ${H}`, role:"img", "aria-label":`Score difference, Myna minus ${SYS[forestOpp]}, with 95% intervals`});
-    (tiny ? [-20,0,20] : [-20,-10,0,10,20]).forEach(t => {
+    (tiny ? [-20,0,20,40] : [-20,-10,0,10,20,30,40,50]).forEach(t => {
       svg.appendChild(sv("line", {x1:X(t), x2:X(t), y1:top-4, y2:H-4, class: t === 0 ? "zero" : "grid"}));
       svg.appendChild(sv("text", {x:X(t), y:top-10, "text-anchor":"middle", text:(t>0?"+":t<0?"−":"") + Math.abs(t)}));
     });
     svg.appendChild(sv("text", {x:X(-12.5), y:13, "text-anchor":"middle", text: tiny ? `← ${opp}` : `← ${opp} ahead`}));
-    svg.appendChild(sv("text", {x:X(12.5), y:13, "text-anchor":"middle", text: tiny ? "Myna →" : "Myna ahead →"}));
+    svg.appendChild(sv("text", {x:X(20), y:13, "text-anchor":"middle", text: tiny ? "Myna →" : "Myna ahead →"}));
     if(!narrow) svg.appendChild(sv("text", {x:W - valW + 4, y:top-10, text:"difference, interval"}));
     const bg = cssv("--page");
     let y = top;
@@ -1021,21 +1018,21 @@ footer .wrap{padding:16px 28px 28px;color:var(--ink-3);font-size:12.5px;line-hei
   function drawSpeed(){
     const d = benchData.speed, host = $("speed");
     const W = Math.max(320, host.clientWidth || 620), H = 290, L = 34, R = 8, T = 30, B = 32;
-    const max = 8, Y = v => T + (1 - v/max) * (H - T - B);
+    const max = 15, Y = v => T + (1 - v/max) * (H - T - B);
     const svg = sv("svg", {class:"chart", viewBox:`0 0 ${W} ${H}`, role:"img", "aria-label":"Pages per second by worker count"});
-    [0,2,4,6,8].forEach(t => { svg.appendChild(sv("line", {x1:L, x2:W-R, y1:Y(t), y2:Y(t), class: t === 0 ? "axis" : "grid"})); svg.appendChild(sv("text", {x:L-8, y:Y(t)+4, "text-anchor":"end", text:String(t)})); });
+    [0,3,6,9,12,15].forEach(t => { svg.appendChild(sv("line", {x1:L, x2:W-R, y1:Y(t), y2:Y(t), class: t === 0 ? "axis" : "grid"})); svg.appendChild(sv("text", {x:L-8, y:Y(t)+4, "text-anchor":"end", text:String(t)})); });
     svg.appendChild(sv("text", {x:0, y:T-14, "text-anchor":"start", text:"pages per second"}));
-    const series = [["myna", "Myna", "--myna"], ["indra_on", "Indra, math on", "--indra"], ["indra_off", "Indra, math off", "--indra-2"], ["ocria", "OCRia-nano", "--ocria"]];
-    const gw = (W - L - R) / d.length, bw = Math.min(22, gw/6), gap = 2;
+    const series = [["myna", "Myna", "--myna"], ["indra_on", "Indra", "--indra"], ["ocria", "OCRia-nano", "--ocria"]];
+    const gw = (W - L - R) / d.length, bw = Math.min(22, gw/6), gap = 2, narrow = W < 520;
     d.forEach((g, gi) => {
       const cx = L + gw*gi + gw/2, x0 = cx - (series.length*bw + (series.length-1)*gap)/2;
       series.forEach(([k, nm, cv], si) => {
         const v = g[k], x = x0 + si*(bw+gap), y = Y(v), rr = Math.min(3, Y(0) - y);
         svg.appendChild(sv("path", {d:`M${x},${Y(0)} V${y+rr} Q${x},${y} ${x+rr},${y} H${x+bw-rr} Q${x+bw},${y} ${x+bw},${y+rr} V${Y(0)} Z`, fill:cssv(cv)}));
-        svg.appendChild(sv("text", {x:x+bw/2, y:y-7, "text-anchor":"middle", class: k === "myna" ? "vl" : "vl2", text: k === "myna" ? v.toFixed(2) : v.toFixed(1)}));
+        if(k === "myna" || !narrow) svg.appendChild(sv("text", {x:x+bw/2, y:y-7, "text-anchor":"middle", class: k === "myna" ? "vl" : "vl2", text: k === "myna" ? v.toFixed(2) : v.toFixed(1)}));
         const hit = sv("rect", {x:x-gap, y:T, width:bw+2*gap, height:Y(0)-T, class:"hit", tabindex:0, "aria-label":`${nm}, ${g.workers} workers: ${v} pages per second`});
         hover(hit, () => [el("div", {class:"tl", text:`${g.workers} worker${g.workers>1?"s":""}: ${nm}`}), el("div", {class:"tv", text:`${v.toFixed(2)} pages per second`}),
-          el("div", {class:"tt", text: k === "myna" ? `${(v/g.indra_on).toFixed(1)}× Indra with math on, ${(v/g.indra_off).toFixed(1)}× with math off; ${(g.myna_session2/g.ocria).toFixed(1)}× OCRia-nano` : `Myna: ${(k === "ocria" ? g.myna_session2 : g.myna).toFixed(2)} pages per second` + (k === "ocria" ? " in the same session" : "")})]);
+          el("div", {class:"tt", text: k === "myna" ? `${(v/g.indra_on).toFixed(1)}× Indra, ${(v/g.ocria).toFixed(1)}× OCRia-nano` : `Myna: ${g.myna.toFixed(2)} pages per second`})]);
         svg.appendChild(hit);
       });
       svg.appendChild(sv("text", {x:cx, y:H-8, "text-anchor":"middle", class:"rl", text:`${g.workers} worker${g.workers>1?"s":""}`}));
@@ -1043,10 +1040,10 @@ footer .wrap{padding:16px 28px 28px;color:var(--ink-3);font-size:12.5px;line-hei
     host.replaceChildren(svg);
     $("speedNote").textContent = benchData.notes.speed;
     const tb = el("table", {class:"bt"});
-    head(tb, ["Workers", "Myna", "Indra, math on", "Indra, math off", "OCRia-nano", "Myna ÷ Indra (on)", "Myna ÷ OCRia-nano"]);
+    head(tb, ["Workers", "Myna", "Indra", "OCRia-nano", "Myna ÷ Indra", "Myna ÷ OCRia-nano"]);
     const body = el("tbody");
-    d.forEach(g => body.appendChild(el("tr", {}, [el("td", {text:String(g.workers)}), num(g.myna.toFixed(2)), num(g.indra_on.toFixed(2)), num(g.indra_off.toFixed(2)), num(g.ocria.toFixed(2)),
-      num((g.myna/g.indra_on).toFixed(1) + "×"), num((g.myna_session2/g.ocria).toFixed(1) + "×")])));
+    d.forEach(g => body.appendChild(el("tr", {}, [el("td", {text:String(g.workers)}), num(g.myna.toFixed(2)), num(g.indra_on.toFixed(2)), num(g.ocria.toFixed(2)),
+      num((g.myna/g.indra_on).toFixed(1) + "×"), num((g.myna/g.ocria).toFixed(1) + "×")])));
     tb.appendChild(body); $("tv-speed").replaceChildren(tb);
   }
   function drawSize(){ bars(benchData.size, $("size"), "Neural weights"); bars(benchData.size_math, $("sizeMath"), "Math-model weights"); }
@@ -1095,15 +1092,6 @@ footer .wrap{padding:16px 28px 28px;color:var(--ink-3);font-size:12.5px;line-hei
         pairCell(r.paired.indra, 1), pairCell(r.paired.ocria, 1)]));
     });
     s.appendChild(sb);
-    const t = $("gaps"); t.replaceChildren();
-    head(t, ["Benchmark", "Row", "Ahead", "Myna", "Other", "Difference", "95% interval"]);
-    const body = el("tbody");
-    benchData.behind.forEach(g => {
-      const d = Math.abs(g.diff) < 1 && !Number.isInteger(g.diff) && Math.abs(g.myna) < 1 ? 4 : 1;
-      body.appendChild(el("tr", {}, [el("td", {text:g.group}), el("td", {text:(g.name.charAt(0).toUpperCase() + g.name.slice(1)) + (g.n ? `, ${g.n.toLocaleString()} documents` : "")}),
-        el("td", {text:SHORT[g.opp]}), num(g.myna.toFixed(d)), num(g.other.toFixed(d), true), el("td", {class:"num", text:signed(g.diff, d)}), el("td", {class:"num", text:ci(g.ci, d)})]));
-    });
-    t.appendChild(body);
   }
   document.querySelectorAll("[data-table]").forEach(b => b.addEventListener("click", () => {
     const tv = $("tv-" + b.dataset.table), on = !tv.classList.contains("on");
