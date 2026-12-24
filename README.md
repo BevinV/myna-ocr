@@ -3,7 +3,7 @@
 A compact, CPU-first document OCR system. Every model is a small ONNX network with fewer than
 one million parameters, and the whole pipeline runs on a CPU with no GPU.
 
-<p align="center"><a href="https://github.com/BevinV/myna-ocr/releases/download/v1.1.0/myna_hero.mp4"><img alt="Myna reading three pages: a scanned table from 1844, a born-digital math page (arXiv, CC0) and a handwritten affidavit from 1832. Left: the page with blocks in reading order. Right: the unedited output." src="https://raw.githubusercontent.com/BevinV/myna-ocr/main/assets/myna_hero.gif" width="640"></a></p>
+<p align="center"><a href="https://github.com/BevinV/myna-ocr/releases/download/v1.1.0/myna_hero.mp4"><img alt="Myna reading three pages: a scanned table from 1844, a born-digital math page (arXiv, CC0) and a handwritten affidavit from 1832. Left: the page with blocks in reading order. Right: the unedited output." src="https://raw.githubusercontent.com/BevinV/myna-ocr/main/assets/1.1.0/myna_hero.webp" width="640"></a></p>
 
 <p align="center"><sub>Unedited Myna 1.1.0 output on a Wikisource scan (1844), arXiv:2612.29204 (CC0) and a US National Archives affidavit (1832). The pages were picked to show each feature; average accuracy is in the results below. Timings are for one CPU thread of an Intel Core Ultra 7 265K. Click for the full-resolution video.</sub></p>
 
@@ -162,13 +162,13 @@ described in DATA.md.
 In the first four tables each parser may use a PDF's own text layer. The table after them reads every page as an image.
 
 <picture>
-  <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/BevinV/myna-ocr/main/assets/accuracy_vs_size_dark.png">
-  <img alt="OmniParseBench headline vs stored network weights" src="https://raw.githubusercontent.com/BevinV/myna-ocr/main/assets/accuracy_vs_size_light.png" width="760">
+  <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/BevinV/myna-ocr/main/assets/1.1.0/accuracy_vs_size_dark.png">
+  <img alt="OmniParseBench headline vs stored network weights" src="https://raw.githubusercontent.com/BevinV/myna-ocr/main/assets/1.1.0/accuracy_vs_size_light.png" width="760">
 </picture>
 
 <picture>
-  <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/BevinV/myna-ocr/main/assets/benchmarks_dark.png">
-  <img alt="Myna 1.1.0, Indra OCR 1.2.0 and OCRia-nano 1.5.0 on three benchmarks" src="https://raw.githubusercontent.com/BevinV/myna-ocr/main/assets/benchmarks_light.png" width="760">
+  <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/BevinV/myna-ocr/main/assets/1.1.0/benchmarks_dark.png">
+  <img alt="Myna 1.1.0, Indra OCR 1.2.0 and OCRia-nano 1.5.0 on three benchmarks" src="https://raw.githubusercontent.com/BevinV/myna-ocr/main/assets/1.1.0/benchmarks_light.png" width="760">
 </picture>
 
 ### OmniParseBench (v1.10.11 scorer, all 2,937 pages, 16,288 tests; higher is better)
@@ -252,8 +252,8 @@ one warm-up page before the clock starts. Myna runs with its optional native hel
 separate session, and the machine was not idle: another program used about one core.
 
 <picture>
-  <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/BevinV/myna-ocr/main/assets/speed_dark.png">
-  <img alt="Pages per second at 1, 4 and 8 workers" src="https://raw.githubusercontent.com/BevinV/myna-ocr/main/assets/speed_light.png" width="760">
+  <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/BevinV/myna-ocr/main/assets/1.1.0/speed_dark.png">
+  <img alt="Pages per second at 1, 4 and 8 workers" src="https://raw.githubusercontent.com/BevinV/myna-ocr/main/assets/1.1.0/speed_light.png" width="760">
 </picture>
 
 | Workers | Myna 1.1.0 | Indra OCR 1.2.0 | OCRia-nano 1.5.0 |
