@@ -300,9 +300,10 @@ footer .wrap{padding:16px 28px 28px;color:var(--ink-3);font-size:12.5px;line-hei
       <div>
         <h1>Myna: document parsing on a CPU</h1>
         <p class="lede">I built Myna to turn PDFs and scans into structured HTML: layout, reading order, tables, charts and LaTeX math, with a box around every block. It has 11 million weights and reads a page on one CPU thread.</p>
-        <p class="note">Pick a sample below or upload a page of your own. Uploads are read by the <a href="https://huggingface.co/spaces/hugging-apps/myna-ocr">Myna OCR Space</a> on Hugging Face. <a href="#write-up" data-goto="post">How I built it</a></p>
+        <p class="note">Pick a sample below or upload a page of your own. Uploads are read by the <a href="https://huggingface.co/spaces/hugging-apps/myna-ocr">Myna OCR Space</a> on Hugging Face, or you can <a href="browser/">read files in your own browser</a> without uploading them. <a href="#write-up" data-goto="post">How I built it</a></p>
         <div class="ctas">
           <button class="btn primary" id="uploadBtn" type="button">Upload a page</button>
+          <a class="btn" href="browser/">Run it in your browser</a>
           <button class="btn" id="toBench" type="button">Read the results</button>
         </div>
       </div>
@@ -767,7 +768,7 @@ footer .wrap{padding:16px 28px 28px;color:var(--ink-3);font-size:12.5px;line-hei
       if(!doc.pages || !doc.pages.length) throw new Error("No pages could be read from that file.");
       Object.assign(remote, {file:st.file, pages:doc.pages, imgs:im.imgs, n:im.n, ms:performance.now() - t0});
       show(remotePage(Math.min(page, doc.pages.length - 1))); poll();
-    }catch(e){ console.error(e); toast("The Hugging Face Space could not read it: " + ((e && e.message) || e), true); }
+    }catch(e){ console.error(e); toast("The Hugging Face Space could not read it: " + ((e && e.message) || e) + ". You can also run Myna in your browser (button at the top).", true); }
     finally{ setBusy(false); }
   }
   function goPage(d){ const p = st.page + d; if(p < 0 || p >= st.pages || st.busy) return; st.src === "sample" ? runSample(st.sample, p) : runFile(p); }

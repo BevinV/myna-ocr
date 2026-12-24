@@ -1,0 +1,376 @@
+{
+ "cache": "myna-133e429c6c",
+ "files": [
+  {
+   "name": "pyodide.asm.wasm",
+   "url": "https://cdn.jsdelivr.net/pyodide/v314.0.8/full/pyodide.asm.wasm",
+   "size": 9597892,
+   "sha256": "e14d49ceca9b4a0e274ea918f3a898de2d3880b6e5573a6cfe1a2267ecc70329",
+   "keep": false
+  },
+  {
+   "name": "pyodide.asm.mjs",
+   "url": "https://cdn.jsdelivr.net/pyodide/v314.0.8/full/pyodide.asm.mjs",
+   "size": 1250259,
+   "sha256": "22514b8be6980e28a02c8b1d6387ce8dfe666fc4edf8d547cff5dce29ff4d972",
+   "keep": false
+  },
+  {
+   "name": "python_stdlib.zip",
+   "url": "https://cdn.jsdelivr.net/pyodide/v314.0.8/full/python_stdlib.zip",
+   "size": 2545550,
+   "sha256": "2bd3394a145bfbbe5bbc9d9d6ab9136abbb986c6fef6c142b3a2962227aa5c28",
+   "keep": false
+  },
+  {
+   "name": "numpy-2.4.6-cp314-cp314-pyemscripten_2026_0_wasm32.whl",
+   "url": "https://cdn.jsdelivr.net/pyodide/v314.0.8/full/numpy-2.4.6-cp314-cp314-pyemscripten_2026_0_wasm32.whl",
+   "size": 2960568,
+   "sha256": "a292c1f5d7d8a2208cd5e94fc467604c131cabcd2fc14fed6eefde121e7fabdf",
+   "keep": false
+  },
+  {
+   "name": "opencv_python-4.11.0.86-cp314-cp314-pyemscripten_2026_0_wasm32.whl",
+   "url": "https://cdn.jsdelivr.net/pyodide/v314.0.8/full/opencv_python-4.11.0.86-cp314-cp314-pyemscripten_2026_0_wasm32.whl",
+   "size": 10675764,
+   "sha256": "469a8ba6758ec4e0bce12436da977a1db3a953e320927c3f55ca6233a5d20acf",
+   "keep": false
+  },
+  {
+   "name": "pillow-12.2.0-cp314-cp314-pyemscripten_2026_0_wasm32.whl",
+   "url": "https://cdn.jsdelivr.net/pyodide/v314.0.8/full/pillow-12.2.0-cp314-cp314-pyemscripten_2026_0_wasm32.whl",
+   "size": 1037806,
+   "sha256": "e29838b7a756e4ee0f27a9cfa9a387ee0dfa2e9dd44be2dd595130b9f9d93ac3",
+   "keep": false
+  },
+  {
+   "name": "ort-wasm-simd-threaded.wasm",
+   "url": "https://cdn.jsdelivr.net/npm/onnxruntime-web@1.31.1/dist/ort-wasm-simd-threaded.wasm",
+   "size": 14848852,
+   "sha256": "4b884c203b0fa48d057be3332c65513ff85aa3c5bddd6946acc0fab7ecda001d",
+   "keep": false
+  },
+  {
+   "name": "pypdfium2-5.16.0-py3-none-pyemscripten_2026_0_wasm32.whl",
+   "url": "files/pypdfium2-5.16.0-py3-none-pyemscripten_2026_0_wasm32.whl",
+   "size": 2767917,
+   "sha256": "e330a6681cb0720e765df376dd734e5840e29d84af826cfae19384c089e68fa6",
+   "keep": true
+  },
+  {
+   "name": "myna_ocr-1.1.0-py3-none-any.whl",
+   "url": "files/myna_ocr-1.1.0-py3-none-any.whl",
+   "size": 393047,
+   "sha256": "c1541a0fb4caec7acbddd72ec42693748c986c755ca966f79a89ad02ac593b41",
+   "keep": true
+  },
+  {
+   "name": "onnxruntime.py",
+   "url": "files/onnxruntime.py",
+   "size": 2537,
+   "sha256": "72101b4243058a0b565f8a7ce036c3500b48e3d57fc261b93c05bb9945af8eba",
+   "keep": true
+  },
+  {
+   "name": "marisa_trie.py",
+   "url": "files/marisa_trie.py",
+   "size": 1595,
+   "sha256": "3b157e164880c2560510faa587449dbedd8e405e3c9f801deba37e18e4086f6f",
+   "keep": true
+  },
+  {
+   "name": "charlm_C.npz",
+   "url": "https://huggingface.co/greasebird/myna-ocr/resolve/9b3b290c70d72e0ffe3bbbae271c0ac924f60319/charlm_C.npz",
+   "size": 5969258,
+   "sha256": "d702d03fd1a6699ad5965be4e4f468e40062a597d8bc3c07f52bb16018b1c3a5",
+   "keep": true
+  },
+  {
+   "name": "det.onnx",
+   "url": "https://huggingface.co/greasebird/myna-ocr/resolve/9b3b290c70d72e0ffe3bbbae271c0ac924f60319/det.onnx",
+   "size": 289667,
+   "sha256": "2eb4cbd4a7e4bc1b084e5f247663270d04b72d07f2a62f3aa2e175866f5e136a",
+   "keep": true
+  },
+  {
+   "name": "formdet.onnx",
+   "url": "https://huggingface.co/greasebird/myna-ocr/resolve/9b3b290c70d72e0ffe3bbbae271c0ac924f60319/formdet.onnx",
+   "size": 2233605,
+   "sha256": "28a60f3dad939480de1468ce7b0666e1e8c8c57c2b005ef8160b42da1e362521",
+   "keep": true
+  },
+  {
+   "name": "glyphtree.json",
+   "url": "https://huggingface.co/greasebird/myna-ocr/resolve/9b3b290c70d72e0ffe3bbbae271c0ac924f60319/glyphtree.json",
+   "size": 11743,
+   "sha256": "d57a10f05a39c982e52f59653d54426d916793b7ce5d31342a07dd3d79d031b0",
+   "keep": true
+  },
+  {
+   "name": "glyphtree_mt.onnx",
+   "url": "https://huggingface.co/greasebird/myna-ocr/resolve/9b3b290c70d72e0ffe3bbbae271c0ac924f60319/glyphtree_mt.onnx",
+   "size": 2579583,
+   "sha256": "b764f74ced6f22766199e39554c296081755a025c8cc9fdc6479e341f1fb56a4",
+   "keep": true
+  },
+  {
+   "name": "glyphtree_scan.json",
+   "url": "https://huggingface.co/greasebird/myna-ocr/resolve/9b3b290c70d72e0ffe3bbbae271c0ac924f60319/glyphtree_scan.json",
+   "size": 11743,
+   "sha256": "e085933316e7ac9f29e1dd33e9821d40a644df8e15b14581a8b4417b49c46a5f",
+   "keep": true
+  },
+  {
+   "name": "inl_gate.npz",
+   "url": "https://huggingface.co/greasebird/myna-ocr/resolve/9b3b290c70d72e0ffe3bbbae271c0ac924f60319/inl_gate.npz",
+   "size": 1792,
+   "sha256": "6bd4bd35f35bfea8e014386e20a84ea84f4333ba8bc8df8c874893ef76ff8f7b",
+   "keep": true
+  },
+  {
+   "name": "lexicon_L.lx.common150000.flags.npy",
+   "url": "https://huggingface.co/greasebird/myna-ocr/resolve/9b3b290c70d72e0ffe3bbbae271c0ac924f60319/lexicon_L.lx.common150000.flags.npy",
+   "size": 609160,
+   "sha256": "cbe0f83739d4bc9a857312f369b4d5d30a5616146dcd93ca27b54ce3847f8c5f",
+   "keep": true
+  },
+  {
+   "name": "lexicon_L.lx.words.fc16.npz",
+   "url": "https://huggingface.co/greasebird/myna-ocr/resolve/9b3b290c70d72e0ffe3bbbae271c0ac924f60319/lexicon_L.lx.words.fc16.npz",
+   "size": 3558448,
+   "sha256": "5dd6faee70030cae6efaee7846bd91644fc9e9300a0e94f160d06558f6e530ea",
+   "keep": true
+  },
+  {
+   "name": "lexicon_W.words.fc16.npz",
+   "url": "https://huggingface.co/greasebird/myna-ocr/resolve/9b3b290c70d72e0ffe3bbbae271c0ac924f60319/lexicon_W.words.fc16.npz",
+   "size": 7447864,
+   "sha256": "5fa1df0e98ec3eda38e6056ac93fd46d9aa5a2c97085126e31144b3a4c906e76",
+   "keep": true
+  },
+  {
+   "name": "math_cmds.json",
+   "url": "https://huggingface.co/greasebird/myna-ocr/resolve/9b3b290c70d72e0ffe3bbbae271c0ac924f60319/math_cmds.json",
+   "size": 7678,
+   "sha256": "3fcb5bcbb033c6d3a9673af97e97ec575988877ae8ea4ba98f228a3642d39557",
+   "keep": true
+  },
+  {
+   "name": "mathdec.onnx",
+   "url": "https://huggingface.co/greasebird/myna-ocr/resolve/9b3b290c70d72e0ffe3bbbae271c0ac924f60319/mathdec.onnx",
+   "size": 2174638,
+   "sha256": "4ea0cde29dc83f463ee1455c846f601dc257c954319cf327deed8f9e21d28929",
+   "keep": true
+  },
+  {
+   "name": "mathdet.json",
+   "url": "https://huggingface.co/greasebird/myna-ocr/resolve/9b3b290c70d72e0ffe3bbbae271c0ac924f60319/mathdet.json",
+   "size": 9964,
+   "sha256": "3471dd471e31a4404928c24f00f894e59a499c2d8129485d8f9f277c654bd6b5",
+   "keep": true
+  },
+  {
+   "name": "mathenc.onnx",
+   "url": "https://huggingface.co/greasebird/myna-ocr/resolve/9b3b290c70d72e0ffe3bbbae271c0ac924f60319/mathenc.onnx",
+   "size": 1772988,
+   "sha256": "a5dedf384d115ab971671a121cf2fa1583bb44a0535f86f9457067abaf9a390b",
+   "keep": true
+  },
+  {
+   "name": "mathv1.json",
+   "url": "https://huggingface.co/greasebird/myna-ocr/resolve/9b3b290c70d72e0ffe3bbbae271c0ac924f60319/mathv1.json",
+   "size": 8673,
+   "sha256": "71dc6fe34f826ec122a377ccd7c0082199d051ae5547195f58fb1a42b4b03329",
+   "keep": true
+  },
+  {
+   "name": "meta.json",
+   "url": "https://huggingface.co/greasebird/myna-ocr/resolve/9b3b290c70d72e0ffe3bbbae271c0ac924f60319/meta.json",
+   "size": 5594,
+   "sha256": "675193e9ca3e08cc2c3d546c7c5b97fef8fcc6b5d111e377108865e32b9e352e",
+   "keep": true
+  },
+  {
+   "name": "meta_C.json",
+   "url": "https://huggingface.co/greasebird/myna-ocr/resolve/9b3b290c70d72e0ffe3bbbae271c0ac924f60319/meta_C.json",
+   "size": 48102,
+   "sha256": "8c058f8b0fac09590acd284d2b630c847a586a2875254d6364b0e7d8cfd016ed",
+   "keep": true
+  },
+  {
+   "name": "meta_C_k.json",
+   "url": "https://huggingface.co/greasebird/myna-ocr/resolve/9b3b290c70d72e0ffe3bbbae271c0ac924f60319/meta_C_k.json",
+   "size": 46575,
+   "sha256": "b3c6edc8acf971f697bf2e4781c5e36396a70edb0498e62593cbde7d58bbe6d3",
+   "keep": true
+  },
+  {
+   "name": "meta_H.json",
+   "url": "https://huggingface.co/greasebird/myna-ocr/resolve/9b3b290c70d72e0ffe3bbbae271c0ac924f60319/meta_H.json",
+   "size": 5550,
+   "sha256": "6dce34e64bcf619a253e3a1a360a5c5064498796408f4356443346cfc37e4f7b",
+   "keep": true
+  },
+  {
+   "name": "meta_W.json",
+   "url": "https://huggingface.co/greasebird/myna-ocr/resolve/9b3b290c70d72e0ffe3bbbae271c0ac924f60319/meta_W.json",
+   "size": 21738,
+   "sha256": "bfd8c67e17042e4e3e1d35dfe9564085ab0ab69bb3c62798a4983fb3b1a384f8",
+   "keep": true
+  },
+  {
+   "name": "meta_W_wina.json",
+   "url": "https://huggingface.co/greasebird/myna-ocr/resolve/9b3b290c70d72e0ffe3bbbae271c0ac924f60319/meta_W_wina.json",
+   "size": 6504,
+   "sha256": "aa95af201d0741e2dc8e535f21dc7c8de4b091d6f85f3c6477b5ebf970435747",
+   "keep": true
+  },
+  {
+   "name": "meta_W_winb.json",
+   "url": "https://huggingface.co/greasebird/myna-ocr/resolve/9b3b290c70d72e0ffe3bbbae271c0ac924f60319/meta_W_winb.json",
+   "size": 6217,
+   "sha256": "b296a7225c225903e0e416de432abd4b527b161ba4451d0bc9655e605a12edff",
+   "keep": true
+  },
+  {
+   "name": "meta_W_woth.json",
+   "url": "https://huggingface.co/greasebird/myna-ocr/resolve/9b3b290c70d72e0ffe3bbbae271c0ac924f60319/meta_W_woth.json",
+   "size": 8526,
+   "sha256": "9c0a93c0bc2761c859f951817b4133cc1a42d595c2fc510b8f6ef22e95f497b0",
+   "keep": true
+  },
+  {
+   "name": "meta_W_wsea.json",
+   "url": "https://huggingface.co/greasebird/myna-ocr/resolve/9b3b290c70d72e0ffe3bbbae271c0ac924f60319/meta_W_wsea.json",
+   "size": 6287,
+   "sha256": "6a671cc29d820f8fb58ae745a25de02b30158ac5ca8fd9104540727d06213d95",
+   "keep": true
+  },
+  {
+   "name": "order.onnx",
+   "url": "https://huggingface.co/greasebird/myna-ocr/resolve/9b3b290c70d72e0ffe3bbbae271c0ac924f60319/order.onnx",
+   "size": 523427,
+   "sha256": "af00e60eadfa79835d1af870a7068234c0e10da730b4f9c3055b0d727b5d9562",
+   "keep": true
+  },
+  {
+   "name": "orient.onnx",
+   "url": "https://huggingface.co/greasebird/myna-ocr/resolve/9b3b290c70d72e0ffe3bbbae271c0ac924f60319/orient.onnx",
+   "size": 73682,
+   "sha256": "4fe85bf477a827658ddbbc8e379d6cb5d91876c7a86293b0110b22f3fe9f4d71",
+   "keep": true
+  },
+  {
+   "name": "rec_topk.onnx",
+   "url": "https://huggingface.co/greasebird/myna-ocr/resolve/9b3b290c70d72e0ffe3bbbae271c0ac924f60319/rec_topk.onnx",
+   "size": 3879473,
+   "sha256": "1d0ce9b7ad6c1ef39376462336b5f34340d572de366f761c1ad380365a6a1aca",
+   "keep": true
+  },
+  {
+   "name": "rec_topk_C.onnx",
+   "url": "https://huggingface.co/greasebird/myna-ocr/resolve/9b3b290c70d72e0ffe3bbbae271c0ac924f60319/rec_topk_C.onnx",
+   "size": 3868135,
+   "sha256": "c6c9c4e3849e831f09b773d3c8511f6dda6d0dc32ab24d7d0412d9f0a5002329",
+   "keep": true
+  },
+  {
+   "name": "rec_topk_C_k.onnx",
+   "url": "https://huggingface.co/greasebird/myna-ocr/resolve/9b3b290c70d72e0ffe3bbbae271c0ac924f60319/rec_topk_C_k.onnx",
+   "size": 3946104,
+   "sha256": "fccbcee66e6b6e73e66ee57c954027bd30d0bec289caaa813bf21c5646effc21",
+   "keep": true
+  },
+  {
+   "name": "rec_topk_H.onnx",
+   "url": "https://huggingface.co/greasebird/myna-ocr/resolve/9b3b290c70d72e0ffe3bbbae271c0ac924f60319/rec_topk_H.onnx",
+   "size": 3388305,
+   "sha256": "90ef1da2340c7b419eadfe0c50f553a4a9a6e2534997ae8c7598a13ee2984777",
+   "keep": true
+  },
+  {
+   "name": "rec_topk_W_wina.onnx",
+   "url": "https://huggingface.co/greasebird/myna-ocr/resolve/9b3b290c70d72e0ffe3bbbae271c0ac924f60319/rec_topk_W_wina.onnx",
+   "size": 3887701,
+   "sha256": "b818acdded29f297b29d260d9ba92bdfa3a2a12684f73c7fe32c27b69bf6d9c1",
+   "keep": true
+  },
+  {
+   "name": "rec_topk_W_winb.onnx",
+   "url": "https://huggingface.co/greasebird/myna-ocr/resolve/9b3b290c70d72e0ffe3bbbae271c0ac924f60319/rec_topk_W_winb.onnx",
+   "size": 3878209,
+   "sha256": "33f68f85f7ce924ece5097b071891913ce4c7602dfc3d4df7cc7e7d806e1a0c2",
+   "keep": true
+  },
+  {
+   "name": "rec_topk_W_woth.onnx",
+   "url": "https://huggingface.co/greasebird/myna-ocr/resolve/9b3b290c70d72e0ffe3bbbae271c0ac924f60319/rec_topk_W_woth.onnx",
+   "size": 3917134,
+   "sha256": "c56d0a42956db9d066231802d18ca665c32cb0d31c2e258b6842b5b7e44d751e",
+   "keep": true
+  },
+  {
+   "name": "rec_topk_W_wsea.onnx",
+   "url": "https://huggingface.co/greasebird/myna-ocr/resolve/9b3b290c70d72e0ffe3bbbae271c0ac924f60319/rec_topk_W_wsea.onnx",
+   "size": 3179701,
+   "sha256": "161950771236f0f7e3be24d1b2d9e2ba090cf5449147cdd43c60dd653a13adf7",
+   "keep": true
+  },
+  {
+   "name": "refine.onnx",
+   "url": "https://huggingface.co/greasebird/myna-ocr/resolve/9b3b290c70d72e0ffe3bbbae271c0ac924f60319/refine.onnx",
+   "size": 250995,
+   "sha256": "e81008881065530d693a0f8961e16ec1bc35b0ead998ca29da1c1499989c90ba",
+   "keep": true
+  },
+  {
+   "name": "router.onnx",
+   "url": "https://huggingface.co/greasebird/myna-ocr/resolve/9b3b290c70d72e0ffe3bbbae271c0ac924f60319/router.onnx",
+   "size": 133974,
+   "sha256": "6d3212715f5b93c27f8094f56571cd99aea165490f8346348b06603ebc02105f",
+   "keep": true
+  },
+  {
+   "name": "router6.onnx",
+   "url": "https://huggingface.co/greasebird/myna-ocr/resolve/9b3b290c70d72e0ffe3bbbae271c0ac924f60319/router6.onnx",
+   "size": 76766,
+   "sha256": "840bc43134cf69c55395cd60f131e3d536f6404bf3a206aa76f1fb83cb3ddc4c",
+   "keep": true
+  },
+  {
+   "name": "shrike.json",
+   "url": "https://huggingface.co/greasebird/myna-ocr/resolve/9b3b290c70d72e0ffe3bbbae271c0ac924f60319/shrike.json",
+   "size": 821721,
+   "sha256": "0b609f17d9ebb027cd26cceeb5328f62664196412c324e921d1bc253d7b0d3cb",
+   "keep": true
+  },
+  {
+   "name": "tab.onnx",
+   "url": "https://huggingface.co/greasebird/myna-ocr/resolve/9b3b290c70d72e0ffe3bbbae271c0ac924f60319/tab.onnx",
+   "size": 1473085,
+   "sha256": "499bec8cb20981d01b0afb2cea103ad7a07eee82cd06bcbcf805df93547d5ce0",
+   "keep": true
+  },
+  {
+   "name": "variant_map.json",
+   "url": "https://huggingface.co/greasebird/myna-ocr/resolve/9b3b290c70d72e0ffe3bbbae271c0ac924f60319/variant_map.json",
+   "size": 35674,
+   "sha256": "17f910be218b049bafe87e7ca575acb11f1e5a7cde55000c6c4439c89f84dfb5",
+   "keep": true
+  },
+  {
+   "name": "wordgraph_mt.onnx",
+   "url": "https://huggingface.co/greasebird/myna-ocr/resolve/9b3b290c70d72e0ffe3bbbae271c0ac924f60319/wordgraph_mt.onnx",
+   "size": 2580833,
+   "sha256": "a276af41623cbe465949a839855b762aede40051d3f470711b2ec6e278e2ea92",
+   "keep": true
+  },
+  {
+   "name": "wordgraph_tab.onnx",
+   "url": "https://huggingface.co/greasebird/myna-ocr/resolve/9b3b290c70d72e0ffe3bbbae271c0ac924f60319/wordgraph_tab.onnx",
+   "size": 2248627,
+   "sha256": "6ea2844b0f0d76cc498d222c1216e37e9ee03669fd916fae305541a58e767382",
+   "keep": true
+  }
+ ]
+}
