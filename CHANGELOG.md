@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.1.1 (2026-12-29)
+
+Code only: the 1.1.0 models stay the same, nothing to download again.
+
+**Fixed**
+- Some pages never finished. While restoring bold, italics and superscripts, a run of empty table cells made one search pattern
+  take about four times longer with every extra cell; 14 empty cells took 46 seconds. It is now instant.
+
 ## 1.1.0 (2026-12-24)
 
 Upgrade the code and the models together: the 1.0.0 code fails on some pages with the 1.1.0 models.

@@ -51,7 +51,7 @@ def detect_spans(pdf_path, index=0, model=None):
     return [(kind, " ".join(words[j]["text"] for j in run), *context(words, run)) for kind, run in runs(words, preds)]
 
 
-_SEP = r"(?:\s|\*|_|~|\\|</?\w+[^>]{0,40}>)+"   # whitespace or inline markup between words (one level: no backtracking blow-up)
+_SEP = r"(?:\s|\*|_|~|\\|</?\w+\b[^>]{0,40}>)+"   # whitespace or inline markup between words; \b leaves one way to match a tag, so a run of empty cells cannot blow up
 
 
 def _pattern(text):

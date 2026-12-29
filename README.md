@@ -65,7 +65,7 @@ pip install huggingface_hub
 hf download greasebird/myna-ocr --local-dir models/
 ```
 
-Use the 1.1.0 models with the 1.1.0 code. The 1.0.0 code fails on some pages with them; for 1.0.0, add
+Use the 1.1.0 models with the 1.1.0 and 1.1.1 code. The 1.0.0 code fails on some pages with them; for 1.0.0, add
 `--revision v1.0.0` to the download.
 
 The folder holds the line detector (`det.onnx`, `refine.onnx`, `orient.onnx`), the script routers
